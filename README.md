@@ -1,5 +1,7 @@
 # Vibe Coding Starter
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 Framework starter untuk membangun aplikasi dengan **vibe coding** bersama Claude Code, terstruktur, terdokumentasi, dan siap tim.
 Setiap pekerjaan lewat alur yang sama: **direncanakan → disetujui → dikerjakan → diuji → direview → diterima → di-deploy**.
 Setiap langkah tercatat di file task, board, roadmap, dan history git.
@@ -15,7 +17,7 @@ flowchart LR
 **Daftar isi:** [Fitur](#fitur-utama) · [Prasyarat](#prasyarat) · [Mulai](#mulai-cepat) · [Alur kerja](#alur-kerja-per-task) ·
 [Progress](#progress-per-tahapan) · [Temuan](#temuan-dari-agent) · [Skill](#skill-slash-command) · [Pilihan stack](#pilihan-stack-database--deploy) ·
 [Plugin & MCP](#plugin--mcp) · [Git & tim](#git--tim) · [Secret](#secret--credential) · [Struktur](#struktur-folder) ·
-[Terminal](#perintah-terminal) · [Troubleshooting](#troubleshooting) · [Dokumentasi](#dokumentasi-lengkap)
+[Terminal](#perintah-terminal) · [Troubleshooting](#troubleshooting) · [Dokumentasi](#dokumentasi-lengkap) · [Lisensi](#lisensi)
 
 ---
 
@@ -294,3 +296,11 @@ test case ada, laporan test ada, CHANGELOG berisi ID task, dan branch task ada d
 - Uji perubahan dengan init di salinan folder, contoh:
   `node tools/init.mjs --yes --name demo --stack nextjs --db none --deploy paas --skip-install`
 - Opsi init `--cleanup` menghapus bagian ini dari README project hasil init.
+
+## Lisensi
+[MIT](LICENSE): **bebas untuk semua orang**. Boleh dipakai, diubah, dibagikan, dan dijual, termasuk untuk proyek komersial
+atau tertutup, tanpa biaya dan tanpa izin. Syaratnya hanya satu: sertakan teks lisensi dan nama pemilik hak cipta bila
+menyebarkan ulang starter ini. Starter ini diberikan apa adanya, tanpa jaminan.
+
+Project yang kamu bangun dari starter ini adalah milikmu. Kamu bebas memilih lisensi lain untuk project tersebut:
+ganti isi `LICENSE`, cukup cantumkan atribusi MIT untuk bagian yang berasal dari starter.

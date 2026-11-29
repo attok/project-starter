@@ -8,5 +8,6 @@
     "board": "node tools/task.mjs board",
     "e2e": "playwright test --config tests/e2e/playwright.config.ts",
     "git:setup": "git config core.hooksPath .githooks && git config merge.ours.driver true"
-  }
+  },
+  "license": "MIT"
 }
