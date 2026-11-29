@@ -70,6 +70,8 @@ Jika ada migrasi database, pulihkan dari backup yang dibuat sebelum rilis.
 | SvelteKit | **Vercel** / Netlify / Cloudflare (`adapter-auto`), Root Directory `src` |
 | React + Express | **Vercel** untuk `src/web`, **Railway/Render** untuk `src/api` |
 | Laravel | **Railway** / **Render** / Laravel Cloud, Root Directory `src` |
+| Django | **Railway** / **Render**, Root Directory `src`, start: `.venv/bin/gunicorn config.wsgi --bind 0.0.0.0:$PORT` (atau via `uv run`), release: `python manage.py migrate` |
+| React + NestJS | **Vercel** untuk `src/web`, **Railway/Render** untuk `src/api` (start `node dist/main.js`) |
 
 ### Setup sekali
 1. Hubungkan repo GitHub ke platform, set **Root Directory** sesuai tabel.
@@ -101,12 +103,17 @@ Gunakan fitur *Instant Rollback / Redeploy previous* di dashboard platform, lalu
    | SvelteKit | PM2 menjalankan `build/index.js` (adapter-node, port 3000, `.env` dimuat Node), Nginx reverse proxy |
    | React + Express | PM2 untuk API port 4000; Nginx menyajikan `src/web/dist` + proxy `/api` |
    | Laravel | php-fpm + Nginx (`src/public`), `migrate --force`, `optimize`, reload php-fpm |
+   | Django | `uv sync`, `migrate`, `collectstatic`, PM2 menjalankan Gunicorn di port 8000, Nginx reverse proxy (static via WhiteNoise) |
+   | React + NestJS | sama seperti React + Express: PM2 untuk API (`dist/main.js`, port 4000), Nginx menyajikan `src/web/dist` |
 
 ### Setup sekali per server (Ubuntu 22.04/24.04)
 1. Update & tools dasar: `sudo apt update && sudo apt install -y git nginx curl`
 2. Runtime:
    - Node stack: Node 22 LTS (mis. via NodeSource), lalu `sudo npm i -g pm2` dan `pm2 startup` (ikuti perintah yang dicetak).
    - Laravel: `php8.4-fpm php8.4-{cli,mbstring,xml,curl,zip,pgsql,mysql,bcmath,intl}`, Composer, Node 22 (build asset).
+   - Django: uv (`curl -LsSf https://astral.sh/uv/install.sh | sh`) + Node 22 & PM2 (supervisor Gunicorn).
+     MySQL/MariaDB: `sudo apt install -y pkg-config default-libmysqlclient-dev build-essential`.
+     Di `.env` server: `DEBUG=False`, `ALLOWED_HOSTS=<domain>,127.0.0.1`, `CSRF_TRUSTED_ORIGINS=https://<domain>`, `DJANGO_SECRET_KEY` acak.
 3. User deploy (bukan root): `sudo adduser deploy`, tambah public key deploy ke `~deploy/.ssh/authorized_keys`.
    Laravel: izinkan reload php-fpm tanpa password, dengan `sudo visudo -f /etc/sudoers.d/deploy` berisi
    `deploy ALL=NOPASSWD: /bin/systemctl reload php8.4-fpm`.

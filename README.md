@@ -27,7 +27,7 @@ flowchart LR
 | **Progress per tahapan** | Goal utama → fase (MVP, Beta, …) → fitur → task, dengan persentase progress project/fase/fitur, timeline, dan riwayat |
 | **Dokumentasi built-in** | Dokumen fitur & proses bisnis (mermaid), test case, laporan test, keputusan teknis, CHANGELOG |
 | **Test & review** | Unit + e2e (Playwright) + code review otomatis di setiap task, checklist acceptance & rilis |
-| **Pilih stack saat init** | Next.js · Nuxt · SvelteKit · React + Express · Laravel, dengan 5 pilihan database dan 3 pilihan deploy |
+| **Pilih stack saat init** | Laravel · Django · Next.js · Nuxt · SvelteKit · React + NestJS · React + Express, dengan 5 pilihan database dan 3 pilihan deploy |
 | **Deploy staging & production** | Docker + VPS, VPS Ubuntu via SSH, atau PaaS, otomatis lewat GitHub Actions |
 | **Git wajib & siap tim** | Branch per task, hooks penjaga, assignee, mode PR + review, aturan lengkap di [CONTRIBUTING.md](CONTRIBUTING.md) |
 | **Secret aman** | Credential hanya di `.env`. Agent diblokir membaca `.env`, hook & CI (gitleaks) memindai secret |
@@ -40,6 +40,7 @@ flowchart LR
 | Semua | Node.js ≥ 22, npm, Claude Code, **Git (wajib)** dengan `git config --global user.name` & `user.email` |
 | Disarankan | Repo kosong di GitHub untuk project ini |
 | Laravel | PHP ≥ 8.3, Composer |
+| Django | [uv](https://docs.astral.sh/uv/) (uv memasang Python sendiri) |
 | Docker + VPS | Server dengan Docker |
 | VPS SSH | Server Ubuntu (Node/PM2 atau PHP-FPM, Nginx) |
 | Supabase | Akun Supabase, 1 project per environment |
@@ -49,7 +50,8 @@ flowchart LR
    Kalau clone langsung, ganti remote: `git remote set-url origin <url-project-mu>`.
 2. **Buka folder di Claude Code**, setujui *trust folder* dan install **plugin** yang ditawarkan.
 3. **Init**: ketik `/init-project` (atau `npm run init` di terminal). Agent menanyakan:
-   stack, database, deploy, nama project, URL remote git, lalu **goal utama, fitur, dan tahapan**.
+   stack, database, deploy, nama project, URL remote git, apakah **history git starter dihapus & repo baru dibuat** (`--fresh-git`),
+   apakah **file khusus starter dihapus** (`--cleanup`), lalu **goal utama, fitur, dan tahapan**.
    Hasilnya: kode di `src/`, CI/CD, `.mcp.json`, branch `main` + `develop`, roadmap, dan task draft untuk fase pertama.
 4. **Isi secret** di file `.env` yang dibuat init ([panduan](docs/guide/04-env-secrets.md)).
 5. **Buka ulang Claude Code** dan setujui MCP server project (cek dengan `/mcp`). Sekali: `npx playwright install chromium`.
@@ -120,10 +122,12 @@ Dipilih sekali saat `/init-project`. Setiap stack mendapat health check + test, 
 | `nextjs` | Next.js fullstack (React, TS, Tailwind, Vitest) | Web app umum, SEO, ekosistem terbesar | ★★★★☆ contoh kode terbanyak; API sering berubah antar versi (dibantu next-devtools MCP) |
 | `nuxt` | Nuxt fullstack (Vue, TS, ESLint, Vitest) | Tim Vue, sering dipasangkan dengan Laravel | ★★★★☆ konvensi kuat; auto-import membuat kode kurang eksplisit (dibantu Nuxt MCP) |
 | `sveltekit` | SvelteKit fullstack (Svelte 5, TS, ESLint, Vitest) | App ringan & cepat, kode paling ringkas | ★★★☆☆ Svelte 5 relatif baru (dibantu Svelte MCP + autofixer) |
+| `django` | Django (Python), uv, pytest-django, Ruff, Gunicorn, admin bawaan | Back-office, data-heavy, dekat dengan data/AI | ★★★★★ API sangat stabil, fitur bawaan lengkap, admin otomatis |
+| `react-nestjs` | React (Vite) + NestJS API (TS, Vitest, oxlint) | Backend besar/tim besar, API terstruktur | ★★★★☆ pola module/controller/service seragam, kode agent konsisten |
 | `react-express` | React (Vite) + Express API terpisah (TS, Vitest) | Frontend & API dipisah, API dipakai klien lain | ★★☆☆☆ paling bebas, jadi paling banyak keputusan dan rawan tidak konsisten |
 
-**Rekomendasi:** kalau tidak masalah dengan PHP, pilih **Laravel** untuk hasil paling konsisten dan paling sedikit putaran perbaikan.
-Kalau harus JS/TS, pilih **Next.js**. Pilih Nuxt atau SvelteKit bila tim sudah terbiasa dengan Vue atau Svelte.
+**Rekomendasi:** pilih **Laravel** (PHP) atau **Django** (Python) untuk hasil paling konsisten dan paling sedikit putaran perbaikan.
+Kalau harus JS/TS, pilih **Next.js**, atau **React + NestJS** bila backend-nya besar. Pilih Nuxt atau SvelteKit bila tim sudah terbiasa dengan Vue atau Svelte.
 
 ### Database
 | Opsi | Keterangan |
@@ -133,7 +137,7 @@ Kalau harus JS/TS, pilih **Next.js**. Pilih Nuxt atau SvelteKit bila tim sudah t
 | `supabase` | PostgreSQL managed + Auth/Storage. Client `@supabase/supabase-js`, Supabase MCP read-only |
 | `mysql` · `mariadb` | MySQL 8 / MariaDB 11 |
 
-Stack Node memakai **Prisma 7**, Laravel memakai **Eloquent**.
+Stack Node memakai **Prisma 7**, Laravel memakai **Eloquent**, Django memakai **Django ORM** (`DATABASE_URL`).
 
 ### Deploy
 | Opsi | Cara kerja | Cocok untuk |
@@ -245,3 +249,4 @@ node tools/task.mjs help              semua perintah
   Hooks baru aktif di project hasil init.
 - Uji perubahan dengan init di salinan folder, contoh:
   `node tools/init.mjs --yes --name demo --stack nextjs --db none --deploy paas --skip-install`
+- Opsi init `--cleanup` menghapus bagian ini dari README project hasil init.

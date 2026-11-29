@@ -6,6 +6,7 @@
 | Semua stack | Node.js ≥ 22, npm, **Git (wajib, dengan identitas: `git config --global user.name` & `user.email`)**, Claude Code |
 | Disarankan | Repo kosong di GitHub/GitLab untuk project ini (remote `origin`) |
 | Laravel | PHP ≥ 8.3, Composer |
+| Django | uv: Windows `powershell -c "irm https://astral.sh/uv/install.ps1 | iex"`, macOS/Linux `curl -LsSf https://astral.sh/uv/install.sh | sh` |
 | Deploy Docker + VPS | Docker (lokal opsional), akun GitHub, server VPS dengan Docker |
 | Deploy VPS SSH | akun GitHub, server Ubuntu (Node/PM2 atau PHP-FPM, Nginx) |
 | Database Supabase | akun Supabase, 1 project per environment |
@@ -37,6 +38,10 @@
    ```
 3. **Init project**: ketik `/init-project`. Jawab 4 pertanyaan (stack, database, deploy, nama),
    URL remote git (boleh "nanti"), lalu brief produk (untuk apa, siapa user, fitur inti).
+   Dua pilihan bersih-bersih:
+   - **Hapus history git starter & buat repo baru** (`--fresh-git`): disarankan bila folder hasil clone starter.
+     Folder `.git` lama dihapus permanen, lalu `git init` ulang untuk project-mu.
+   - **Hapus file khusus starter** (`--cleanup`): wizard init, skill `/init-project`, dan catatan pengembangan starter di README.
    Alternatif tanpa agent: `npm run init` di terminal.
    Init juga membuat `.mcp.json` berisi MCP server untuk stack yang dipilih:
    | MCP | Stack | Fungsi |

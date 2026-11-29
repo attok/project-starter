@@ -30,4 +30,6 @@
 | `DB_PASSWORD` | root | jika ada DB container | password database (compose) | ✅ |
 | `DATABASE_URL` | app (Node) | jika ada DB | connection string Prisma | ✅ |
 | `*_SUPABASE_URL`, `*_SUPABASE_PUBLISHABLE_KEY` | app | jika Supabase | URL & key publik Supabase (boleh terlihat di browser) | ✅ |
+| `DJANGO_SECRET_KEY` | app (Django) | ✅ | dibuat acak otomatis di `.env` lokal saat init; staging/production wajib nilai acak sendiri | ✅ |
+| `DEBUG`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` | app (Django) | ✅ | production: `DEBUG=False`, domain + `127.0.0.1`, `https://<domain>` | ✅ |
 | `SUPABASE_SECRET_KEY` | app (server) | jika Supabase | key rahasia, **hanya di server**, tanpa prefix `NEXT_PUBLIC_`/`VITE_` | ✅ |

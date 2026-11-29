@@ -3,14 +3,18 @@
 // env examples, CI/deploy files, and architecture doc. No dependencies.
 //
 // Interactive:      node tools/init.mjs
-// Non-interactive:  node tools/init.mjs --yes --name my-app --stack nextjs|nuxt|sveltekit|react-express|laravel \
-//                     --db none|postgres|mysql --deploy docker-vps|paas [--remote <git-url>] [--skip-install] [--keep-stacks]
+// Non-interactive:  node tools/init.mjs --yes --name my-app --stack nextjs|nuxt|sveltekit|react-express|react-nestjs|django|laravel \
+//                     --db none|postgres|supabase|mysql|mariadb --deploy docker-vps|vps-ssh|paas [--remote <git-url>]
+//                     [--fresh-git] [--cleanup] [--skip-install] [--keep-stacks]
+//   --fresh-git  delete the starter's .git (history + remote) and start a brand-new repo for this project
+//   --cleanup    delete starter-only files after init (init wizard, /init-project skill, starter notes in README)
 // Git is mandatory: init fails without git + git identity, always commits and creates `develop`.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import readline from 'node:readline/promises';
+import { randomBytes } from 'node:crypto';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STACKS_DIR = path.join(ROOT, 'tools', 'stacks');
@@ -47,6 +51,22 @@ const STACKS = {
     // dev server on 5173, production (adapter-node) on 3000
     apps: [{ name: 'web', path: 'src', port: 5173, hostPort: 3000, containerPort: 3000, kind: 'node' }],
   },
+  'react-nestjs': {
+    label: 'React (Vite) + NestJS API (TypeScript, Vitest, oxlint)',
+    needs: ['node', 'npm'],
+    e2eBase: 'http://localhost:5173',
+    apps: [
+      { name: 'web', path: 'src/web', port: 5173, containerPort: 80, kind: 'node' },
+      { name: 'api', path: 'src/api', port: 4000, containerPort: 4000, kind: 'node' },
+    ],
+  },
+  django: {
+    label: 'Django (Python, uv, pytest-django, Ruff, Gunicorn)',
+    needs: [],
+    needsInstall: ['uv'], // uv installs Python itself; only needed when dependencies are installed
+    e2eBase: 'http://localhost:8000',
+    apps: [{ name: 'web', path: 'src', port: 8000, containerPort: 8000, kind: 'python' }],
+  },
   laravel: {
     label: 'Laravel (PHP, Pest/PHPUnit, Pint)',
     needs: ['php', 'composer', 'node', 'npm'],
@@ -56,6 +76,8 @@ const STACKS = {
 };
 const NODE_COMMANDS = { install: 'npm install', dev: 'npm run dev', lint: 'npm run lint', test: 'npm test', build: 'npm run build' };
 const PHP_COMMANDS = { install: 'composer install && npm install', dev: 'composer run dev', lint: 'vendor/bin/pint --test', test: 'php artisan test', build: 'npm run build' };
+const PY_COMMANDS = { install: 'uv sync', dev: 'uv run python manage.py runserver 8000', lint: 'uv run ruff check .', test: 'uv run pytest', build: 'uv run python manage.py collectstatic --noinput', migrate: 'uv run python manage.py migrate' };
+const COMMANDS_BY_KIND = { node: NODE_COMMANDS, php: PHP_COMMANDS, python: PY_COMMANDS };
 const DBS = {
   none: 'Tanpa database',
   postgres: 'PostgreSQL (container lokal / server sendiri)',
@@ -93,6 +115,7 @@ function run(cmd, cwd = '.') {
 
 function copyDir(src, dest) {
   if (!fs.existsSync(src)) return;
+  fs.mkdirSync(dest, { recursive: true });
   for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
     const s = path.join(src, entry.name), d = path.join(dest, entry.name);
     if (entry.isDirectory()) { fs.mkdirSync(d, { recursive: true }); copyDir(s, d); } else fs.copyFileSync(s, d);
@@ -132,6 +155,11 @@ if (!flags.yes) {
   stack = await choose(rl, 'Stack:', Object.fromEntries(Object.entries(STACKS).map(([k, v]) => [k, v.label])), stack);
   db = await choose(rl, 'Database:', DBS, db);
   deploy = await choose(rl, 'Target deploy:', DEPLOYS, deploy);
+  const yes = async (q) => !/^n/i.test((await rl.question(`${q} [Y/n]: `)).trim());
+  if (exists('.git') && flags['fresh-git'] === undefined) {
+    flags['fresh-git'] = await yes('Hapus history git starter (folder .git) dan mulai repo baru untuk project ini?');
+  }
+  if (flags.cleanup === undefined) flags.cleanup = await yes('Hapus file khusus starter setelah init (wizard init, skill /init-project)?');
   flags.remote = flags.remote || (await rl.question('URL git remote origin (kosongkan jika belum ada): ')).trim() || undefined;
   rl.close();
 }
@@ -145,7 +173,8 @@ if (!DEPLOYS[deploy]) die(`--deploy harus salah satu: ${Object.keys(DEPLOYS).joi
 const skipInstall = !!flags['skip-install'];
 
 // prerequisites
-const missing = ['git', ...S.needs].filter((b) => !has(b));
+const missing = ['git', ...S.needs, ...(skipInstall ? [] : S.needsInstall ?? [])].filter((b) => !has(b));
+if (missing.includes('uv')) console.error('  uv: Windows → powershell -c "irm https://astral.sh/uv/install.ps1 | iex" · macOS/Linux → curl -LsSf https://astral.sh/uv/install.sh | sh');
 if (missing.length) die(`Prasyarat belum terpasang: ${missing.join(', ')}. Install dulu lalu jalankan ulang.`);
 const git = (...args) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });
 for (const k of ['user.name', 'user.email']) {
@@ -163,6 +192,7 @@ if (fs.existsSync(path.join(srcDir, '.gitkeep'))) fs.rmSync(path.join(srcDir, '.
 console.log(`\n== Init ${name}: ${stack} / ${db} / ${deploy}${skipInstall ? ' (skip-install)' : ''} ==\n`);
 const overlay = (kind) => copyDir(path.join(STACKS_DIR, stack, kind), ROOT);
 const D = DB_INFO[db]; // undefined when db === 'none'
+const SPLIT = stack === 'react-express' || stack === 'react-nestjs'; // separate web (Vite) + api apps
 const hasDbContainer = !!D?.container;
 const appendEnv = (p, text) => { const ex = `${p}/.env.example`; write(ex, (exists(ex) ? read(ex) : '') + text); };
 
@@ -211,20 +241,83 @@ if (stack === 'nextjs') {
   addSupabaseClient('src', 'NEXT_PUBLIC_', { ssr: true });
 }
 
-if (stack === 'react-express') {
+// React (Vite) web app shared by react-express and react-nestjs (templates live in tools/stacks/react-express)
+function scaffoldReactWeb() {
   run('npx --yes create-vite@latest src/web --template react-ts --no-interactive');
-  overlay('base');
+  copyDir(path.join(STACKS_DIR, 'react-express', 'base', 'src', 'web'), path.join(ROOT, 'src', 'web'));
+  if (deploy === 'docker-vps') copyDir(path.join(STACKS_DIR, 'react-express', 'docker', 'src', 'web'), path.join(ROOT, 'src', 'web'));
   editJson('src/web/package.json', (p) => { p.name = `${name}-web`; p.scripts.test = 'vitest run'; });
-  editJson('src/api/package.json', (p) => { p.name = `${name}-api`; });
   if (!skipInstall) {
     run('npm install', 'src/web');
     run('npm install -D vitest jsdom @testing-library/react @testing-library/dom', 'src/web');
+  }
+  addSupabaseClient('src/web', 'VITE_', { server: false });
+}
+
+if (stack === 'react-express') {
+  scaffoldReactWeb();
+  copyDir(path.join(STACKS_DIR, 'react-express', 'base', 'src', 'api'), path.join(ROOT, 'src', 'api'));
+  editJson('src/api/package.json', (p) => { p.name = `${name}-api`; });
+  if (!skipInstall) {
     run('npm install express cors', 'src/api');
     run('npm install -D typescript tsx vitest supertest @types/express @types/cors @types/node @types/supertest', 'src/api');
   }
   addPrisma('src/api');
-  addSupabaseClient('src/web', 'VITE_', { server: false });
   addSupabaseClient('src/api', '', { browser: false });
+}
+
+if (stack === 'react-nestjs') {
+  scaffoldReactWeb();
+  run(`npx --yes @nestjs/cli@latest new api --directory src/api --package-manager npm --skip-git --no-interactive --skip-skills --no-observe${skipInstall ? ' --skip-install' : ''}`);
+  overlay('base'); // main.ts (/api prefix, port 4000, .env, CORS) + health controller
+  const mod = 'src/api/src/app.module.ts';
+  if (exists(mod) && !read(mod).includes('HealthController')) {
+    write(mod, read(mod)
+      .replace(/(import \{ AppService \} from '\.\/app\.service\.js';)/, "$1\nimport { HealthController } from './health/health.controller.js';")
+      .replace(/controllers: \[AppController\]/, 'controllers: [AppController, HealthController]'));
+  }
+  if (!read(mod).includes('HealthController]')) console.warn(`⚠ Daftarkan HealthController di ${mod} secara manual`);
+  editJson('src/api/package.json', (p) => { p.name = `${name}-api`; });
+  addPrisma('src/api');
+  addSupabaseClient('src/api', '', { browser: false });
+}
+
+if (stack === 'django') {
+  overlay('base'); // project template: manage.py, config/ (env-driven settings), core/ (health), tests/
+  const dbDeps = { postgres: ['psycopg[binary]>=3.2'], supabase: ['psycopg[binary]>=3.2', 'supabase>=2'], mysql: ['mysqlclient>=2.2'], mariadb: ['mysqlclient>=2.2'] }[db] ?? [];
+  const deps = ['django>=5.2', 'django-environ>=0.12', 'whitenoise>=6.9', 'gunicorn>=23', ...dbDeps];
+  write('src/pyproject.toml', `[project]
+name = "${name}"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+${deps.map((d) => `    "${d}",`).join('\n')}
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-django>=4.9", "ruff>=0.11"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["test_*.py", "*_test.py"]
+# WhiteNoise warns when collectstatic hasn't run yet (normal in tests)
+filterwarnings = ["ignore:No directory at:UserWarning"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["**/migrations/**"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ"]
+`);
+  if (D) appendEnv('src', `\n# Database${db === 'supabase' ? ' — Supabase: Project Settings → Database → Connection string (Session pooler)' : ''}\nDATABASE_URL=${D.url}\n`);
+  if (db === 'supabase') appendEnv('src', '\n# Supabase (Project Settings → API), server-only\nSUPABASE_URL=https://PROJECT_REF.supabase.co\nSUPABASE_SECRET_KEY=CHANGE_ME\n');
+  if (!skipInstall) {
+    run('uv sync', 'src'); // creates .venv (installs Python if needed) + uv.lock
+  }
 }
 
 if (stack === 'nuxt') {
@@ -295,12 +388,16 @@ ok(`.mcp.json: ${Object.keys(mcpServers).join(', ')}`);
 let rootEnv = read('.env.example').replace(/^APP_NAME=.*$/m, `APP_NAME=${name}`);
 if (db === 'mysql' || db === 'mariadb') rootEnv += 'DB_ROOT_PASSWORD=CHANGE_ME\n';
 if (!hasDbContainer) rootEnv = rootEnv.replace(/^# Database[\s\S]*?DB_PASSWORD=CHANGE_ME\n/m, ''); // managed DB or none: no compose db
-if (deploy === 'docker-vps') rootEnv += `\n# Docker image (diisi otomatis oleh GitHub Actions saat deploy)\nIMAGE_PREFIX=local\nIMAGE_TAG=latest\nWEB_PORT=${stack === 'react-express' ? 80 : S.apps[0].hostPort ?? S.apps[0].port}\n`;
+if (deploy === 'docker-vps') rootEnv += `\n# Docker image (diisi otomatis oleh GitHub Actions saat deploy)\nIMAGE_PREFIX=local\nIMAGE_TAG=latest\nWEB_PORT=${SPLIT ? 80 : S.apps[0].hostPort ?? S.apps[0].port}\n`;
 write('.env.example', rootEnv);
 for (const p of ['.', ...S.apps.map((a) => a.path)]) {
   const ex = path.join(p, '.env.example'), env = path.join(p, '.env');
   if (exists(ex)) write(ex, read(ex).replace(/^(\w*APP_NAME)=my-app$/gm, `$1=${name}`));
   if (exists(ex) && !exists(env)) { fs.copyFileSync(path.join(ROOT, ex), path.join(ROOT, env)); ok(`${env} dibuat dari .env.example (isi nilai asli!)`); }
+}
+// Django: a random local SECRET_KEY so dev never runs on the placeholder (value stays only in the gitignored .env)
+if (stack === 'django' && exists('src/.env')) {
+  write('src/.env', read('src/.env').replace(/^DJANGO_SECRET_KEY=CHANGE_ME$/m, `DJANGO_SECRET_KEY=${randomBytes(48).toString('base64url')}`));
 }
 
 // ---------- e2e (root Playwright) ----------
@@ -310,6 +407,20 @@ if (!skipInstall) run('npm install -D @playwright/test');
 // ---------- CI / deploy ----------
 function ciJob(app) {
   const dir = app.path;
+  if (app.kind === 'python') return `
+  ${app.name}:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${dir}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6${['mysql', 'mariadb'].includes(db) ? '\n      - run: sudo apt-get update && sudo apt-get install -y pkg-config default-libmysqlclient-dev' : ''}
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run pytest
+      - run: uv run python manage.py collectstatic --noinput
+`;
   if (app.kind === 'php') return `
   ${app.name}:
     runs-on: ubuntu-latest
@@ -371,6 +482,21 @@ jobs:${S.apps.map(ciJob).join('')}
 
 if (deploy === 'docker-vps') {
   overlay('docker');
+  if (stack === 'django') {
+    const mysql = ['mysql', 'mariadb'].includes(db);
+    write('src/Dockerfile', `FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+WORKDIR /app
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PYTHONUNBUFFERED=1
+${mysql ? 'RUN apt-get update && apt-get install -y --no-install-recommends pkg-config default-libmysqlclient-dev build-essential \\\n  && rm -rf /var/lib/apt/lists/*\n' : ''}COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
+COPY . .
+RUN .venv/bin/python manage.py collectstatic --noinput
+EXPOSE 8000
+# migrate on start, then serve (WhiteNoise serves static files)
+CMD ["sh", "-c", ".venv/bin/python manage.py migrate --noinput && .venv/bin/gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 3"]
+`);
+    write('src/.dockerignore', '.venv\n__pycache__\n*.pyc\nstaticfiles\ndb.sqlite3\n.env\n.env.*\n!.env.example\n');
+  }
   const image = (app) => `\${IMAGE_PREFIX:-local}/${name}-${app}:\${IMAGE_TAG:-latest}`;
   const mariadbService = `
   db:
@@ -424,9 +550,9 @@ if (deploy === 'docker-vps') {
         condition: service_healthy`;
   const services = S.apps.map((app) => {
     const isPublic = app.name === 'web';
-    const deps = stack === 'react-express' && app.name === 'web' ? `
+    const deps = SPLIT && app.name === 'web' ? `
     depends_on:
-      - api` : (app.name === 'api' || stack !== 'react-express' ? dependsDb : '');
+      - api` : (app.name === 'api' || !SPLIT ? dependsDb : '');
     return `
   ${app.name}:
     build: ./${app.path}
@@ -434,7 +560,7 @@ if (deploy === 'docker-vps') {
     restart: unless-stopped
     env_file: .env${isPublic ? `
     ports:
-      - '\${WEB_PORT:-${stack === 'react-express' ? 80 : app.hostPort ?? app.port}}:${app.containerPort}'` : ''}${deps}
+      - '\${WEB_PORT:-${SPLIT ? 80 : app.hostPort ?? app.port}}:${app.containerPort}'` : ''}${deps}
 `;
   }).join('');
   write('docker-compose.yml', `# Satu file untuk local, staging, production. Perbedaan environment ada di .env server.
@@ -447,7 +573,7 @@ services:${services}${dbService}${hasDbContainer ? '\nvolumes:\n  db-data:\n' : 
         with:
           context: ./${app.path}
           push: true
-          tags: ${gh('env.IMAGE_PREFIX')}/${name}-${app.name}:${gh('env.IMAGE_TAG')}${stack === 'react-express' && app.name === 'web' ? '\n          build-args: VITE_API_URL=/api' : ''}
+          tags: ${gh('env.IMAGE_PREFIX')}/${name}-${app.name}:${gh('env.IMAGE_TAG')}${SPLIT && app.name === 'web' ? '\n          build-args: VITE_API_URL=/api' : ''}
 `).join('');
   const deployWf = (envName, on, tagExpr) => `name: Deploy ${envName}
 on:
@@ -534,7 +660,15 @@ php artisan migrate --force
 php artisan optimize
 php artisan queue:restart || true
 sudo systemctl reload "$PHP_FPM_SERVICE"   # butuh sudoers NOPASSWD, lihat docs/guide/03-deploy.md`,
-  }[stack];
+    django: `cd src
+uv sync --locked --no-dev
+.venv/bin/python manage.py migrate --noinput
+.venv/bin/python manage.py collectstatic --noinput
+cd ..
+pm2 startOrReload deploy/ecosystem.config.cjs --update-env   # gunicorn
+pm2 save
+${health(8000, '/api/health')}`,
+  }[SPLIT ? 'react-express' : stack]; // react-nestjs deploys exactly like react-express
   write('deploy/deploy.sh', `#!/usr/bin/env bash
 # Dijalankan DI SERVER oleh GitHub Actions setelah 'git checkout <commit>'.
 # Manual / rollback:  git fetch --all --tags && git checkout -f v0.1.0 && bash deploy/deploy.sh production
@@ -557,6 +691,9 @@ echo "✔ deployed $DEPLOY_ENV @ $(git rev-parse --short HEAD)"
       nuxt: `name: \`${name}-web-\${env}\`, cwd: 'src', script: '.output/server/index.mjs', ${loadEnv}env: { NODE_ENV: 'production', PORT: 3000 }`,
       sveltekit: `name: \`${name}-web-\${env}\`, cwd: 'src', script: 'build/index.js', ${loadEnv}env: { NODE_ENV: 'production', PORT: 3000 }`,
       'react-express': `name: \`${name}-api-\${env}\`, cwd: 'src/api', script: 'dist/server.js', env: { NODE_ENV: 'production' }`,
+      'react-nestjs': `name: \`${name}-api-\${env}\`, cwd: 'src/api', script: 'dist/main.js', env: { NODE_ENV: 'production' }`,
+      // Django reads src/.env itself (django-environ); PM2 just supervises gunicorn
+      django: `name: \`${name}-web-\${env}\`, cwd: 'src', script: '.venv/bin/gunicorn', args: 'config.wsgi --bind 127.0.0.1:8000 --workers 3', interpreter: 'none', env: { PYTHONUNBUFFERED: '1' }`,
     }[stack];
     write('deploy/ecosystem.config.cjs', `// PM2 process file. Satu server = satu environment (disarankan).
 // Staging & production di server yang sama? Ubah port per environment.
@@ -595,7 +732,8 @@ module.exports = {
     fastcgi_pass unix:/run/php/php8.4-fpm.sock;
   }
   location ~ /\\.(?!well-known) { deny all; }`,
-  }[stack];
+    django: proxy3000.replace('127.0.0.1:3000', '127.0.0.1:8000'), // WhiteNoise serves /static via gunicorn
+  }[SPLIT ? 'react-express' : stack];
   write('deploy/nginx.conf.example', `# /etc/nginx/sites-available/${name}  → ln -s ke sites-enabled, lalu: sudo certbot --nginx -d example.com
 server {
   listen 80;
@@ -640,7 +778,7 @@ jobs:
 }
 
 // ---------- project.config.json ----------
-const apps = S.apps.map((a) => ({ name: a.name, path: a.path, port: a.port, commands: a.kind === 'php' ? PHP_COMMANDS : NODE_COMMANDS }));
+const apps = S.apps.map((a) => ({ name: a.name, path: a.path, port: a.port, commands: COMMANDS_BY_KIND[a.kind] }));
 write('project.config.json', JSON.stringify({
   initialized: true,
   name, stack, db, deploy,
@@ -653,7 +791,11 @@ write('project.config.json', JSON.stringify({
 editJson('package.json', (p) => { p.name = name; });
 
 // ---------- architecture doc ----------
-const testLoc = stack === 'laravel' ? '`src/tests/Feature`, `src/tests/Unit` (Pest/PHPUnit)' : '`*.test.ts(x)` di samping kode (Vitest)';
+const testLoc = {
+  laravel: '`src/tests/Feature`, `src/tests/Unit` (Pest/PHPUnit)',
+  django: '`src/tests/test_*.py` (pytest-django)',
+  'react-nestjs': 'web: `*.test.tsx` (Vitest) · api: `*.spec.ts` di samping kode + `test/*.e2e-spec.ts` (Vitest)',
+}[stack] ?? '`*.test.ts(x)` di samping kode (Vitest)';
 write('docs/tech/architecture.md', `# Architecture
 
 > Dibuat oleh \`tools/init.mjs\` pada ${new Date().toISOString().slice(0, 10)}. Perbarui saat struktur berubah.
@@ -676,7 +818,7 @@ Jalankan perintah dari folder app (\`cd ${apps[0].path}\`).
 ## Test
 - Unit/integration: ${testLoc}
 - E2E: \`tests/e2e/*.spec.ts\` → \`npm run e2e\` dari root (sekali: \`npx playwright install chromium\`)
-- Health check: ${stack === 'laravel' ? '`GET /up`' : '`GET /api/health`'}
+- Health check: ${stack === 'laravel' ? '`GET /up`' : '`GET /api/health`'}${stack === 'django' ? '\n- Migrasi DB: `uv run python manage.py migrate` · admin: `uv run python manage.py createsuperuser` → `/admin/`' : ''}
 
 ## Env
 ${['.', ...apps.map((a) => a.path)].filter((p) => exists(path.join(p, '.env.example'))).map((p) => `- \`${p === '.' ? '' : p + '/'}.env.example\``).join('\n')}
@@ -699,7 +841,23 @@ ${stack === 'nextjs' ? '| next-devtools | error runtime/build Next.js, daftar ro
 
 // ---------- cleanup & git ----------
 if (!flags['keep-stacks']) fs.rmSync(STACKS_DIR, { recursive: true, force: true });
+
+// Starter-only files are useless in the new project once it is initialized.
+if (flags.cleanup) {
+  const removed = [];
+  for (const p of ['tools/init.mjs', '.claude/skills/init-project']) {
+    if (exists(p)) { fs.rmSync(path.join(ROOT, p), { recursive: true, force: true }); removed.push(p); }
+  }
+  editJson('package.json', (p) => { delete p.scripts.init; });
+  if (exists('README.md')) write('README.md', read('README.md').replace(/\n## Mengembangkan starter ini[\s\S]*$/, '\n'));
+  ok(`cleanup: ${[...removed, 'script npm "init"', 'README §Mengembangkan starter ini'].join(', ')}`);
+}
+
 // ---------- git (mandatory) ----------
+if (flags['fresh-git'] && exists('.git')) {
+  fs.rmSync(path.join(ROOT, '.git'), { recursive: true, force: true });
+  ok('history git starter dihapus, repo baru dibuat untuk project ini');
+}
 if (!exists('.git')) run('git init -b main');
 else if (git('branch', '--show-current').stdout.trim() === 'master') {
   // unborn branch (no commits yet) can't be renamed with `branch -m` on every git version
