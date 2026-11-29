@@ -1,52 +1,127 @@
 # Vibe Coding Starter
 
-Framework starter untuk membangun aplikasi dengan **vibe coding** bersama Claude Code.
-Setiap pekerjaan lewat alur task yang sama: **direncanakan → disetujui → dikerjakan → diuji → direview → diterima → di-deploy**.
-Setiap langkah tercatat dan terdokumentasi.
+Framework starter untuk membangun aplikasi dengan **vibe coding** bersama Claude Code, terstruktur, terdokumentasi, dan siap tim.
+Setiap pekerjaan lewat alur yang sama: **direncanakan → disetujui → dikerjakan → diuji → direview → diterima → di-deploy**.
+Setiap langkah tercatat di file task, board, roadmap, dan history git.
 
+```mermaid
+flowchart LR
+  G([Goal & tahapan<br/>/progress]) --> N[/task-new/] --> D[/task-detail/] --> P[/task-plan/]
+  P -->|kamu setuju| I[/task-implement/] --> T[/task-test/] --> A[/task-accept/]
+  A --> S[/deploy staging/] --> R[/deploy production/]
+  I -. temuan di luar scope .-> F[/findings/]
 ```
-ide → /task-new → /task-detail → /task-plan → /task-implement → /task-test → /task-accept → /deploy staging → /deploy production
-```
+
+**Daftar isi:** [Fitur](#fitur-utama) · [Prasyarat](#prasyarat) · [Mulai](#mulai-cepat) · [Alur kerja](#alur-kerja-per-task) ·
+[Progress](#progress-per-tahapan) · [Temuan](#temuan-dari-agent) · [Skill](#skill-slash-command) · [Pilihan stack](#pilihan-saat-init) ·
+[Plugin & MCP](#plugin--mcp) · [Git & tim](#git--tim) · [Secret](#secret--credential) · [Struktur](#struktur-folder) ·
+[Terminal](#perintah-terminal) · [Dokumentasi](#dokumentasi-lengkap)
+
+---
 
 ## Fitur utama
-- **Task management**: setiap task punya satu file berisi request, detail, plan, log implementasi, hasil test, acceptance, dan ship. Board, log progres, dan roadmap diperbarui otomatis.
-- **Progress per tahapan**: goal utama → fase (MVP, Beta, …) → fitur → task. Persentase progress project, fase, dan fitur dihitung otomatis dari status task, lengkap dengan timeline & riwayat (`/progress`, `tasks/ROADMAP.md`).
-- **Gate yang jelas**: tidak ada coding sebelum plan disetujui. Tidak ada `done` sebelum Definition of Done lulus. Tidak ada deploy sebelum `done`.
-- **Dokumentasi built-in**: dokumen fitur & proses bisnis (diagram mermaid), dokumen test case, laporan test, CHANGELOG.
-- **Pilih stack saat init**: Next.js fullstack, React (Vite) + Express, atau Laravel. Database: none / PostgreSQL / Supabase / MySQL / MariaDB.
-- **Deploy**: Docker + VPS (GitHub Actions + GHCR), VPS Ubuntu via SSH tanpa Docker (GitHub Actions + PM2/php-fpm), atau PaaS (Vercel / Railway / Render), dengan environment staging & production.
-- **Siap tim**: assignee per task, mode merge lewat Pull Request + review, aturan branch/commit/PR di [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Git wajib**: branch per task, hook menolak commit ke `main`, file `.env`/secret, dan format commit yang salah. Setiap perubahan status task otomatis di-commit.
-- **Secret aman**: semua credential hanya di `.env`. Agent diblokir membaca `.env`, hook dan CI (gitleaks) memindai secret.
-- **Agent memberi saran**: bug/risiko/ide di luar scope dicatat sebagai temuan (`tasks/FINDINGS.md`), kamu pilih lewat `/findings` mana yang jadi task.
-- **Hemat token**: aturan agent ringkas, bookkeeping dikerjakan script (`tools/task.mjs`), satu task per sesi.
+| Area | Yang kamu dapat |
+|---|---|
+| **Task management** | Satu file per task berisi request, detail, plan, log implementasi, hasil test, acceptance, dan ship. Board & log diperbarui otomatis |
+| **Gate yang jelas** | Tidak ada coding sebelum plan disetujui, tidak ada `done` sebelum Definition of Done lulus, tidak ada deploy sebelum `done` |
+| **Progress per tahapan** | Goal utama → fase (MVP, Beta, …) → fitur → task, dengan persentase progress project/fase/fitur, timeline, dan riwayat |
+| **Dokumentasi built-in** | Dokumen fitur & proses bisnis (mermaid), test case, laporan test, keputusan teknis, CHANGELOG |
+| **Test & review** | Unit + e2e (Playwright) + code review otomatis di setiap task, checklist acceptance & rilis |
+| **Pilih stack saat init** | Next.js · React + Express · Laravel, dengan 5 pilihan database dan 3 pilihan deploy |
+| **Deploy staging & production** | Docker + VPS, VPS Ubuntu via SSH, atau PaaS, otomatis lewat GitHub Actions |
+| **Git wajib & siap tim** | Branch per task, hooks penjaga, assignee, mode PR + review, aturan lengkap di [CONTRIBUTING.md](CONTRIBUTING.md) |
+| **Secret aman** | Credential hanya di `.env`. Agent diblokir membaca `.env`, hook & CI (gitleaks) memindai secret |
+| **Agent memberi saran** | Bug/risiko/ide di luar scope dicatat sebagai temuan, kamu yang memutuskan |
+| **Hemat token** | Aturan agent ringkas, bookkeeping dikerjakan script, satu task per sesi |
 
-## Mulai
-1. Copy folder ini sebagai project baru, lalu buka di Claude Code.
-2. Setujui install **plugin** dan (setelah init) **MCP server** yang ditawarkan. Daftarnya ada di bawah.
-3. Ketik `/init-project` (atau `npm run init` di terminal). Pilih stack, database, deploy, lalu isi brief produk.
-4. Isi nilai asli di file `.env` yang dibuat init.
-5. Mulai fitur pertama: `/status` lalu ikuti sarannya.
+## Prasyarat
+| Untuk | Perlu |
+|---|---|
+| Semua | Node.js ≥ 22, npm, Claude Code, **Git (wajib)** dengan `git config --global user.name` & `user.email` |
+| Disarankan | Repo kosong di GitHub untuk project ini |
+| Laravel | PHP ≥ 8.3, Composer |
+| Docker + VPS | Server dengan Docker |
+| VPS SSH | Server Ubuntu (Node/PM2 atau PHP-FPM, Nginx) |
+| Supabase | Akun Supabase, 1 project per environment |
+
+## Mulai cepat
+1. **Buat project** dari starter ini. Cara terbaik: tombol **Use this template** di GitHub (history bersih).
+   Kalau clone langsung, ganti remote: `git remote set-url origin <url-project-mu>`.
+2. **Buka folder di Claude Code**, setujui *trust folder* dan install **plugin** yang ditawarkan.
+3. **Init**: ketik `/init-project` (atau `npm run init` di terminal). Agent menanyakan:
+   stack, database, deploy, nama project, URL remote git, lalu **goal utama, fitur, dan tahapan**.
+   Hasilnya: kode di `src/`, CI/CD, `.mcp.json`, branch `main` + `develop`, roadmap, dan task draft untuk fase pertama.
+4. **Isi secret** di file `.env` yang dibuat init ([panduan](docs/guide/04-env-secrets.md)).
+5. **Buka ulang Claude Code** dan setujui MCP server project (cek dengan `/mcp`). Sekali: `npx playwright install chromium`.
+6. **Mulai kerja**: `/status` → ikuti sarannya, biasanya `/task-detail T-001`.
 
 Detail: [docs/guide/01-quick-start.md](docs/guide/01-quick-start.md)
 
-## Prosedur kerja
+## Alur kerja per task
 | # | Perintah | Yang dilakukan agent | Yang kamu lakukan |
 |---|---|---|---|
-| 1 | `/task-new "..."` | Buat file task (draft), tanpa kode | Cek ringkasan |
-| 2 | `/task-detail T-001` | Tanya maks 3 hal, tulis aturan bisnis & acceptance criteria, dokumen fitur | Jawab, cek AC |
-| 3 | `/task-plan T-001` | Tulis rencana implementasi + rencana test | Review / minta revisi |
-| 4 | `/task-implement T-001` | **= kamu setuju plan.** Coding (TDD) + update doc & CHANGELOG + commit | Tunggu |
-| 5 | `/task-test T-001` | Lint, test, build, e2e, **code review**, tulis dokumen & laporan test | Baca laporan |
-| 6 | `/task-accept T-001` | Susun checklist acceptance, pre-check UI via browser | Cek manual di aplikasi |
-| 7 | `/deploy staging` | Checklist rilis, merge ke `develop`, deploy staging | Smoke test staging |
+| 1 | `/task-new "..."` | Buat task draft (tanpa kode), pilih fase | Cek ringkasan |
+| 2 | `/task-detail T-001` | Tanya maks 3 hal, tulis aturan bisnis & acceptance criteria (AC), dokumen fitur + proses bisnis | Jawab, cek AC |
+| 3 | `/task-plan T-001` | Rencana implementasi + rencana test (setiap AC punya test case) | Review / minta revisi |
+| 4 | `/task-implement T-001` | **= kamu setuju plan.** Branch task, coding (TDD), update dokumen & CHANGELOG, commit | Tunggu |
+| 5 | `/task-test T-001` | Lint, test, build, e2e, **code review**, dokumen test case & laporan test | Baca laporan |
+| 6 | `/task-accept T-001` | Checklist acceptance, pre-check UI lewat browser | Cek manual di aplikasi |
+| 7 | `/deploy staging` | Checklist rilis, merge ke `develop` (atau buka PR), deploy staging | Smoke test staging |
 | 8 | `/deploy production` | Versi + CHANGELOG, merge ke `main`, tag, deploy production | Konfirmasi & smoke test |
 
-`/status` kapan saja untuk melihat board dan langkah berikutnya. Ketik `/clear` setelah satu task selesai.
-Lengkap: [docs/guide/02-workflow.md](docs/guide/02-workflow.md)
+- Darurat di production: `node tools/task.mjs new "..." --hotfix` → `/deploy hotfix T-xxx`.
+- Ketik `/clear` setelah satu task selesai. Semua konteks tersimpan di file task.
+- Lengkap: [docs/guide/02-workflow.md](docs/guide/02-workflow.md)
+
+## Progress per tahapan
+`/progress` menanyakan **goal utama** sistem dan **fitur** yang akan dibuat, lalu mengusulkan tahapan, misalnya
+PH-1 MVP → PH-2 Beta → PH-3 Launch, masing-masing dengan target tanggal. Setiap task disambungkan ke fase, lalu progress
+dihitung otomatis dari status task (draft 0% … in-progress 40% … done 90% … shipped 100%), ditimbang ukuran task.
+
+```
+Project: █████████░░░░░░░░░░░ 47% · 1/3 shipped
+
+PH-1 MVP — ███████░░░ 70% · ⚠ terlambat · target 2026-11-01
+  auth               ██████████ 100%  T-001:shipped
+  sales              ██████░░░░ 60%  T-002:testing
+  receipt            — belum ada task
+```
+
+`tasks/ROADMAP.md` diperbarui di setiap perubahan task. Isinya: goal, ringkasan fase, progress per fitur, fitur yang belum
+punya task, timeline per task (dibuat, mulai, done, staging, shipped + versi), status fase, dan riwayat kejadian.
+
+## Temuan dari agent
+Saat bekerja, agent sering menemukan hal di luar task: bug lain, celah keamanan, tech debt, ide, atau dokumentasi yang kurang.
+Agent **tidak memperbaikinya diam-diam**. Temuan dicatat di `tasks/FINDINGS.md` dan disebutkan di akhir langkah.
+Temuan **high** langsung dilaporkan. Lewat `/findings` kamu memilih mana yang dijadikan task dan mana yang ditutup.
+
+## Skill (slash command)
+| Kelompok | Skill | Fungsi |
+|---|---|---|
+| Setup | `/init-project` | Sekali per project: stack, DB, deploy, goal, tahapan, task awal |
+| Perencanaan | `/progress` | Goal, tahapan & fitur, sambungkan task ke fase, progress %, timeline & riwayat |
+| | `/task-new` | Buat task (feature / bug / chore) |
+| | `/task-detail` | Requirement, aturan bisnis, acceptance criteria, proses bisnis |
+| | `/task-plan` | Rencana implementasi + rencana test |
+| Eksekusi | `/task-implement` | Implementasi plan yang disetujui |
+| | `/task-test` | Test lengkap + code review + dokumen & laporan test |
+| | `/task-accept` | Acceptance test bersama user |
+| Rilis | `/deploy` | `staging` · `production` · `hotfix <ID>` |
+| Pantau | `/status` | Ringkasan project + 1 saran langkah berikutnya |
+| | `/findings` | Tinjau temuan agent: jadikan task atau tutup |
+
+## Pilihan saat init
+| Pilihan | Opsi |
+|---|---|
+| **Stack** | `nextjs` Next.js fullstack (TS, Tailwind, Vitest) · `react-express` React (Vite) + Express API (TS, Vitest) · `laravel` Laravel (Pest/PHPUnit, Pint) |
+| **Database** | `none` · `postgres` · `supabase` (managed Postgres + Auth/Storage) · `mysql` · `mariadb`. Node stack memakai Prisma 7, Laravel memakai Eloquent |
+| **Deploy** | `docker-vps` Docker Compose + GHCR + VPS · `vps-ssh` VPS Ubuntu via SSH (PM2/php-fpm, tanpa Docker) · `paas` Vercel / Railway / Render |
+
+Semua deploy: `develop` → **staging**, tag `vX.Y.Z` di `main` → **production**. Panduan setup server, secret GitHub,
+dan rollback: [docs/guide/03-deploy.md](docs/guide/03-deploy.md)
 
 ## Plugin & MCP
-**Plugin** (otomatis ditawarkan dari `.claude/settings.json`):
+**Plugin** (ditawarkan otomatis dari `.claude/settings.json`):
 | Plugin | Fungsi |
 |---|---|
 | `superpowers` | Teknik kerja: brainstorming, plan kecil-kecil, TDD, debugging sistematis, verifikasi |
@@ -55,73 +130,90 @@ Lengkap: [docs/guide/02-workflow.md](docs/guide/02-workflow.md)
 | `modern-web-guidance` | Best practice web modern (HTML/CSS/JS, performa, aksesibilitas) |
 | `code-review` | Review otomatis perubahan kode di setiap task |
 
-**MCP server** (dibuat init di `.mcp.json` sesuai stack):
-| MCP | Stack | Fungsi |
+**MCP server** (`.mcp.json`, dibuat init sesuai pilihan):
+| MCP | Untuk | Fungsi |
 |---|---|---|
 | `context7` | semua | Dokumentasi library terbaru, agent tidak menebak API |
-| `playwright` | semua | Agent bisa membuka browser untuk cek UI & skenario AC |
+| `playwright` | semua | Agent membuka browser untuk cek UI & skenario AC |
 | `next-devtools` | Next.js | Error build/runtime, route, docs Next.js |
-| `laravel-boost` | Laravel | Artisan, skema DB, log, docs Laravel sesuai versi |
-| `supabase` | DB Supabase | Skema, log, docs Supabase (default read-only) |
+| `laravel-boost` | Laravel | Artisan, skema DB, log, docs sesuai versi |
+| `supabase` | DB Supabase | Skema, log, docs (default read-only) |
 
-Plugin & MCP adalah **teknik di dalam alur**: alur, gate, dan lokasi file tetap mengikuti framework ini ([CLAUDE.md](CLAUDE.md) bagian 9–10).
+Plugin & MCP adalah teknik **di dalam** alur. Gate dan lokasi file tetap mengikuti framework ([CLAUDE.md](CLAUDE.md) §9–10).
 
-## Skill (slash command)
-| Skill | Fungsi |
+## Git & tim
+| Branch | Fungsi |
 |---|---|
-| `/init-project` | Setup project sekali: stack, DB, deploy, brief produk, roadmap & task awal |
-| `/task-new` | Buat task baru (feature / bug / chore) |
-| `/task-detail` | Requirement, aturan bisnis, acceptance criteria, proses bisnis |
-| `/task-plan` | Rencana implementasi + rencana test |
-| `/task-implement` | Implementasi plan yang disetujui |
-| `/task-test` | Test lengkap + code review + dokumen & laporan test |
-| `/task-accept` | Acceptance test bersama user |
-| `/deploy` | Deploy ke staging / production |
-| `/progress` | Goal utama, tahapan & fitur, sambungkan task ke fase, progress %, timeline & riwayat |
-| `/status` | Ringkasan project & saran langkah berikutnya |
-| `/findings` | Tinjau temuan agent (bug, security, tech debt, ide): jadikan task atau tutup |
+| `main` | production, hanya menerima merge dari `develop` (rilis) atau `hotfix/*` |
+| `develop` | staging, tempat task dibuat & direncanakan |
+| `feat/T-xxx-…` · `fix/…` · `chore/…` · `hotfix/…` | satu branch per task, tempat semua kode ditulis |
 
-## Struktur
+| Ditegakkan oleh | Aturan |
+|---|---|
+| hook `pre-commit` | tolak commit langsung ke `main`, file `.env`, dan pola secret |
+| hook `commit-msg` | format `feat(T-001): add login form`, subject ≤ 72 karakter, ID task wajib di branch task |
+| `tools/task.mjs` | setiap perubahan status otomatis di-commit; `check` mewajibkan branch ada & tree bersih |
+| `.gitattributes` | merge banyak task tanpa konflik di `LOG.md`, `FINDINGS.md`, `BOARD.md`, `ROADMAP.md` |
+
+**Bekerja dalam tim:** set `git.mergeVia: "pr"` di `project.config.json` agar merge lewat Pull Request + review,
+ambil task dengan `node tools/task.mjs assign T-xxx`, dan anggota baru menjalankan `npm run git:setup` sekali setelah clone.
+Aturan lengkap (onboarding, peran, branch & fitur, commit, pull/PR & merge, review, hotfix, konflik):
+**[CONTRIBUTING.md](CONTRIBUTING.md)**
+
+## Secret & credential
+- Semua credential **hanya di file `.env`**. File ini tidak di-commit, dan setiap key tercatat di `.env.example` dengan placeholder.
+- Agent tidak bisa membaca `.env` (diblokir di `.claude/settings.json`).
+- Variabel `NEXT_PUBLIC_*` / `VITE_*` terlihat di browser, jadi bukan tempat secret.
+- Staging & production memakai secret berbeda, disimpan di GitHub Environments / server / dashboard PaaS.
+- Detail & daftar key: [docs/guide/04-env-secrets.md](docs/guide/04-env-secrets.md)
+
+## Struktur folder
 ```
-CLAUDE.md            aturan agent          project.config.json  stack & perintah (dibuat init)
-.claude/             skill, settings       .mcp.json            MCP server (dibuat init)
-src/                 kode aplikasi
-docs/guide/          panduan user          docs/features/       dokumen fitur & proses bisnis
-docs/product/        visi & proses bisnis  docs/tech/           arsitektur & keputusan teknis
-tasks/               task, BOARD, ROADMAP (progress), roadmap.json, LOG, FINDINGS
-tests/               test case, laporan, checklist, e2e (Playwright)
-tools/               init.mjs (wizard), task.mjs (task CLI)
-.githooks/           pre-commit, commit-msg (aktif via npm run git:setup)
+CLAUDE.md                 aturan agent (dibaca setiap sesi)
+CONTRIBUTING.md           aturan kontribusi tim
+project.config.json       stack, perintah dev/lint/test/build, deploy, mode merge (dibuat init)
+.mcp.json                 MCP server sesuai stack (dibuat init)
+.claude/                  skills (slash command) & settings (plugin, izin)
+.githooks/                pre-commit, commit-msg
+src/                      kode aplikasi (single app di src/, multi app di src/web + src/api)
+docs/guide/               panduan user (quick start, workflow, deploy, secret, tips)
+docs/product/             goal/visi & proses bisnis global
+docs/features/            1 dokumen per fitur: proses bisnis, aturan, UI/API, data
+docs/tech/                arsitektur & keputusan teknis
+tasks/                    task T-xxx, BOARD, ROADMAP (progress), roadmap.json, LOG, FINDINGS, archive/
+tests/                    test case, laporan test, checklist acceptance & rilis, e2e (Playwright)
+tools/                    init.mjs (wizard init), task.mjs (task CLI)
+deploy/                   deploy.sh, PM2, nginx (khusus deploy vps-ssh, dibuat init)
+.github/                  workflows CI/CD (dibuat init), template PR
 ```
 
-## Perintah terminal (tanpa agent, gratis)
+## Perintah terminal
+Gratis, tanpa agent:
 ```
-node tools/task.mjs list              daftar task aktif
+node tools/task.mjs list              daftar task aktif + assignee
 node tools/task.mjs show T-001        status & bagian task yang sudah terisi
 node tools/task.mjs check T-001       cek Definition of Done
 node tools/task.mjs progress          progress project per fase & fitur
 node tools/task.mjs findings          temuan terbuka dari agent
+node tools/task.mjs assign T-001      ambil task
 node tools/task.mjs help              semua perintah
 ```
 
-## Git (wajib)
-| Branch | Fungsi |
+## Dokumentasi lengkap
+| Dokumen | Isi |
 |---|---|
-| `main` | production, hanya menerima merge dari `develop` saat `/deploy production` |
-| `develop` | staging + tempat task dibuat/direncanakan |
-| `feat/T-xxx-...`, `fix/...`, `chore/...` | satu branch per task, tempat semua kode ditulis |
+| [01 Quick start](docs/guide/01-quick-start.md) | Instalasi, plugin, MCP, hasil init |
+| [02 Workflow](docs/guide/02-workflow.md) | Alur task → production, progress, temuan, git |
+| [03 Deploy](docs/guide/03-deploy.md) | Docker + VPS, VPS SSH, PaaS, rollback, smoke test |
+| [04 Env & secrets](docs/guide/04-env-secrets.md) | Aturan credential & daftar key |
+| [05 Tips hemat token](docs/guide/05-tips-hemat-token.md) | Cara efektif berinteraksi dengan agent |
+| [CONTRIBUTING](CONTRIBUTING.md) | Aturan tim: branch, commit, PR, review, hotfix |
+| [CLAUDE.md](CLAUDE.md) | Aturan agent |
 
-- Format commit: `feat(T-001): add login form` (dipaksa hook `commit-msg`).
-- Hook `pre-commit` menolak commit langsung ke `main`, file `.env`, dan pola secret.
-- Anggota tim yang baru clone: jalankan `npm run git:setup` sekali untuk mengaktifkan hooks.
-- Aturan lengkap membuat branch & fitur, commit, pull/PR & merge, review, hotfix: **[CONTRIBUTING.md](CONTRIBUTING.md)**
-- Ringkasan alur git: [docs/guide/02-workflow.md](docs/guide/02-workflow.md#git-wajib)
-
-## Aturan penting
-- Credential/secret **hanya di `.env`**, tidak pernah di-commit: [docs/guide/04-env-secrets.md](docs/guide/04-env-secrets.md)
-- Tidak ada coding sebelum plan disetujui. Satu task per sesi chat.
-- Deploy staging & production: [docs/guide/03-deploy.md](docs/guide/03-deploy.md)
-- Tips efektif & hemat token: [docs/guide/05-tips-hemat-token.md](docs/guide/05-tips-hemat-token.md)
-
-## Prasyarat
-Node.js ≥ 22, npm, **Git (wajib, dengan `user.name` & `user.email`)**, Claude Code. Laravel: PHP ≥ 8.3 + Composer. Docker + VPS: server dengan Docker. VPS SSH: server Ubuntu. Supabase: akun Supabase.
+## Mengembangkan starter ini
+- Template per stack ada di `tools/stacks/<stack>/` (`base/` selalu disalin, `docker/` hanya untuk deploy `docker-vps`).
+  Folder ini dihapus dari project hasil init.
+- Hooks git sengaja **tidak aktif** di repo starter ini, agar kamu bisa commit langsung ke `main` saat mengembangkannya.
+  Hooks baru aktif di project hasil init.
+- Uji perubahan dengan init di salinan folder, contoh:
+  `node tools/init.mjs --yes --name demo --stack nextjs --db none --deploy paas --skip-install`
