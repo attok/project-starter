@@ -42,7 +42,7 @@ flowchart LR
 | Laravel | PHP ≥ 8.3, Composer |
 | Django | [uv](https://docs.astral.sh/uv/) (uv memasang Python sendiri) |
 | Docker + VPS | Server dengan Docker |
-| VPS SSH | Server Ubuntu (Node/PM2 atau PHP-FPM, Nginx) |
+| VPS SSH | Server Ubuntu + Nginx, plus runtime stack: Node & PM2 (stack Node), PHP-FPM (Laravel), atau uv & PM2 (Django) |
 | Supabase | Akun Supabase, 1 project per environment |
 
 ## Mulai cepat
@@ -58,6 +58,19 @@ flowchart LR
 6. **Mulai kerja**: `/status` → ikuti sarannya, biasanya `/task-detail T-001`.
 
 Detail: [docs/guide/01-quick-start.md](docs/guide/01-quick-start.md)
+
+### Opsi init (terminal)
+`/init-project` mengisi opsi ini lewat pertanyaan. Tanpa agent: `npm run init` (interaktif) atau langsung dengan flag:
+```
+node tools/init.mjs --yes --name my-app --stack laravel --db postgres --deploy vps-ssh --remote <url> --fresh-git --cleanup
+```
+| Flag | Fungsi |
+|---|---|
+| `--stack` · `--db` · `--deploy` | Pilihan stack, database, deploy ([lihat pilihan](#pilihan-stack-database--deploy)) |
+| `--remote <url>` | Set `origin` lalu push `main` + `develop` |
+| `--fresh-git` | Hapus `.git` milik starter (history & remote) dan buat repo baru. Disarankan bila folder hasil clone starter. **Permanen.** |
+| `--cleanup` | Hapus file khusus starter setelah init: wizard `tools/init.mjs`, skill `/init-project`, script `npm run init`, dan bagian "Mengembangkan starter ini" di README |
+| `--skip-install` | Tanpa install dependency (untuk uji cepat) |
 
 ## Alur kerja per task
 | # | Perintah | Yang dilakukan agent | Yang kamu lakukan |
@@ -119,11 +132,11 @@ Dipilih sekali saat `/init-project`. Setiap stack mendapat health check + test, 
 | Stack | Isi | Cocok untuk | Kemudahan bagi agent |
 |---|---|---|---|
 | `laravel` | Laravel (PHP), Pest/PHPUnit, Pint, Eloquent | Aplikasi bisnis/CRUD, admin, tim PHP | ★★★★★ konvensi paling kuat, fitur bawaan lengkap, Laravel Boost MCP |
+| `django` | Django (Python), uv, pytest-django, Ruff, Gunicorn, admin bawaan | Back-office, data-heavy, dekat dengan data/AI | ★★★★★ API sangat stabil, fitur bawaan lengkap, admin otomatis |
 | `nextjs` | Next.js fullstack (React, TS, Tailwind, Vitest) | Web app umum, SEO, ekosistem terbesar | ★★★★☆ contoh kode terbanyak; API sering berubah antar versi (dibantu next-devtools MCP) |
+| `react-nestjs` | React (Vite) + NestJS API (TS, Vitest, oxlint) | Backend besar/tim besar, API terstruktur | ★★★★☆ pola module/controller/service seragam, kode agent konsisten |
 | `nuxt` | Nuxt fullstack (Vue, TS, ESLint, Vitest) | Tim Vue, sering dipasangkan dengan Laravel | ★★★★☆ konvensi kuat; auto-import membuat kode kurang eksplisit (dibantu Nuxt MCP) |
 | `sveltekit` | SvelteKit fullstack (Svelte 5, TS, ESLint, Vitest) | App ringan & cepat, kode paling ringkas | ★★★☆☆ Svelte 5 relatif baru (dibantu Svelte MCP + autofixer) |
-| `django` | Django (Python), uv, pytest-django, Ruff, Gunicorn, admin bawaan | Back-office, data-heavy, dekat dengan data/AI | ★★★★★ API sangat stabil, fitur bawaan lengkap, admin otomatis |
-| `react-nestjs` | React (Vite) + NestJS API (TS, Vitest, oxlint) | Backend besar/tim besar, API terstruktur | ★★★★☆ pola module/controller/service seragam, kode agent konsisten |
 | `react-express` | React (Vite) + Express API terpisah (TS, Vitest) | Frontend & API dipisah, API dipakai klien lain | ★★☆☆☆ paling bebas, jadi paling banyak keputusan dan rawan tidak konsisten |
 
 **Rekomendasi:** pilih **Laravel** (PHP) atau **Django** (Python) untuk hasil paling konsisten dan paling sedikit putaran perbaikan.
@@ -170,6 +183,8 @@ dan rollback: [docs/guide/03-deploy.md](docs/guide/03-deploy.md)
 | `laravel-boost` | Laravel | Artisan, skema DB, log, docs sesuai versi |
 | `supabase` | DB Supabase | Skema, log, docs (default read-only) |
 
+Django dan React + NestJS/Express mengandalkan `context7` untuk dokumentasi framework-nya.
+
 Plugin & MCP adalah teknik **di dalam** alur. Gate dan lokasi file tetap mengikuti framework ([CLAUDE.md](CLAUDE.md) §9–10).
 
 ## Git & tim
@@ -194,7 +209,8 @@ Aturan lengkap (onboarding, peran, branch & fitur, commit, pull/PR & merge, revi
 ## Secret & credential
 - Semua credential **hanya di file `.env`**. File ini tidak di-commit, dan setiap key tercatat di `.env.example` dengan placeholder.
 - Agent tidak bisa membaca `.env` (diblokir di `.claude/settings.json`).
-- Variabel `NEXT_PUBLIC_*` / `VITE_*` terlihat di browser, jadi bukan tempat secret.
+- Variabel publik (`NEXT_PUBLIC_*`, `NUXT_PUBLIC_*`, `PUBLIC_*` di SvelteKit, `VITE_*`) terlihat di browser, jadi bukan tempat secret.
+- Django: `DJANGO_SECRET_KEY` lokal dibuat acak otomatis saat init. Staging/production wajib memakai nilai acak sendiri.
 - Staging & production memakai secret berbeda, disimpan di GitHub Environments / server / dashboard PaaS.
 - Detail & daftar key: [docs/guide/04-env-secrets.md](docs/guide/04-env-secrets.md)
 
@@ -213,8 +229,8 @@ docs/features/            1 dokumen per fitur: proses bisnis, aturan, UI/API, da
 docs/tech/                arsitektur & keputusan teknis
 tasks/                    task T-xxx, BOARD, ROADMAP (progress), roadmap.json, LOG, FINDINGS, archive/
 tests/                    test case, laporan test, checklist acceptance & rilis, e2e (Playwright)
-tools/                    init.mjs (wizard init), task.mjs (task CLI)
-deploy/                   deploy.sh, PM2, nginx (khusus deploy vps-ssh, dibuat init)
+tools/                    task.mjs (task CLI), init.mjs + stacks/ (wizard & template, dihapus setelah init)
+deploy/                   deploy.sh, PM2, contoh nginx (khusus deploy vps-ssh, dibuat init)
 .github/                  workflows CI/CD (dibuat init), template PR
 ```
 
@@ -242,8 +258,9 @@ node tools/task.mjs help              semua perintah
 | [CLAUDE.md](CLAUDE.md) | Aturan agent |
 
 ## Mengembangkan starter ini
-- Template per stack ada di `tools/stacks/<stack>/` (`nextjs`, `nuxt`, `sveltekit`, `react-express`, `laravel`):
-  `base/` selalu disalin, `docker/` hanya untuk deploy `docker-vps`. Scaffold-nya memakai CLI resmi tiap framework.
+- Template per stack ada di `tools/stacks/<stack>/` (`nextjs`, `nuxt`, `sveltekit`, `react-express`, `react-nestjs`, `django`, `laravel`):
+  `base/` selalu disalin, `docker/` hanya untuk deploy `docker-vps`. Scaffold memakai CLI resmi tiap framework,
+  kecuali Django yang sepenuhnya dari template (cukup uv, tanpa `django-admin`). Web React di `react-nestjs` memakai ulang template `react-express`.
   Folder ini dihapus dari project hasil init.
 - Hooks git sengaja **tidak aktif** di repo starter ini, agar kamu bisa commit langsung ke `main` saat mengembangkannya.
   Hooks baru aktif di project hasil init.
