@@ -15,7 +15,7 @@ flowchart LR
 **Daftar isi:** [Fitur](#fitur-utama) · [Prasyarat](#prasyarat) · [Mulai](#mulai-cepat) · [Alur kerja](#alur-kerja-per-task) ·
 [Progress](#progress-per-tahapan) · [Temuan](#temuan-dari-agent) · [Skill](#skill-slash-command) · [Pilihan stack](#pilihan-stack-database--deploy) ·
 [Plugin & MCP](#plugin--mcp) · [Git & tim](#git--tim) · [Secret](#secret--credential) · [Struktur](#struktur-folder) ·
-[Terminal](#perintah-terminal) · [Dokumentasi](#dokumentasi-lengkap)
+[Terminal](#perintah-terminal) · [Troubleshooting](#troubleshooting) · [Dokumentasi](#dokumentasi-lengkap)
 
 ---
 
@@ -235,16 +235,37 @@ deploy/                   deploy.sh, PM2, contoh nginx (khusus deploy vps-ssh, d
 ```
 
 ## Perintah terminal
-Gratis, tanpa agent:
-```
-node tools/task.mjs list              daftar task aktif + assignee
-node tools/task.mjs show T-001        status & bagian task yang sudah terisi
-node tools/task.mjs check T-001       cek Definition of Done
-node tools/task.mjs progress          progress project per fase & fitur
-node tools/task.mjs findings          temuan terbuka dari agent
-node tools/task.mjs assign T-001      ambil task
-node tools/task.mjs help              semua perintah
-```
+Gratis, tanpa agent: `node tools/task.mjs <perintah>` (atau `npm run task -- <perintah>`). Setiap perubahan otomatis di-commit.
+
+| Kelompok | Perintah | Fungsi |
+|---|---|---|
+| Lihat | `list [status]` · `show T-001` | Daftar task aktif + assignee · status & bagian task yang sudah terisi |
+| | `check T-001` | Cek Definition of Done (exit 1 bila belum lulus) |
+| Task | `new "<judul>" --feature <slug> --phase PH-1` | Buat task (opsi: `--type`, `--priority`, `--size`, `--hotfix`) |
+| | `status T-001 <status> "catatan"` | Ubah status (dengan gate: plan wajib ada, DoD wajib lulus) |
+| | `assign T-001 ["nama"]` · `archive T-001` | Ambil task · pindahkan task shipped ke `tasks/archive/` |
+| Roadmap | `goal "<goal>"` · `phase add "<nama>" --target YYYY-MM-DD --features "slug:Nama"` | Set goal · tambah fase |
+| | `phase list` · `phase edit PH-1 ...` · `link T-001 PH-1` · `progress` | Progress fase · ubah fase · sambungkan task · laporan progress |
+| Temuan | `findings` · `promote F-xxx` · `dismiss F-xxx "alasan"` | Temuan terbuka · jadikan task · tutup |
+| Lain | `board` · `log "<catatan>"` · `help` | Regenerasi board · catatan bebas · semua perintah |
+
+### Definition of Done
+Task baru bisa `done` bila `check` lulus: detail/plan/log/hasil test terisi, checklist acceptance semua ✔, dokumen fitur &
+test case ada, laporan test ada, CHANGELOG berisi ID task, dan branch task ada dengan semua perubahan sudah di-commit.
+
+## Troubleshooting
+| Gejala | Penyebab & solusi |
+|---|---|
+| Init berhenti: `Prasyarat belum terpasang` | Install yang disebut. Django butuh **uv**: Windows `powershell -c "irm https://astral.sh/uv/install.ps1 \| iex"`, macOS/Linux `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| Init berhenti: `Git wajib: set identitas dulu` | `git config --global user.name "Nama"` dan `git config --global user.email "email"` |
+| Init berhenti: `Folder src/ tidak kosong` | Init hanya untuk project baru. Pakai salinan starter yang bersih |
+| Commit ditolak hook | Baca pesannya: branch salah (`main`), format commit, file `.env`, atau pola secret. Perbaiki penyebabnya, jangan `--no-verify` |
+| Hooks tidak jalan setelah clone | Jalankan `npm run git:setup` sekali per clone |
+| Auto-commit task gagal di branch task | Sertakan ID task (`--from T-xxx` untuk temuan), atau kerjakan bookkeeping roadmap di `develop` |
+| Plugin / MCP tidak muncul | Buka ulang Claude Code dan setujui yang ditawarkan, cek dengan `/mcp`. Install plugin manual: [01-quick-start](docs/guide/01-quick-start.md) |
+| E2E gagal: browser tidak ditemukan | `npx playwright install chromium` (sekali) |
+| SvelteKit: `$app/tsconfig not found` | `npx svelte-kit sync` di folder app (script `lint` sudah menjalankannya) |
+| Status task tidak bisa ke `done` | Jalankan `node tools/task.mjs check T-xxx` dan lengkapi item yang ❌ |
 
 ## Dokumentasi lengkap
 | Dokumen | Isi |
