@@ -223,8 +223,15 @@ Aturan lengkap (onboarding, peran, branch & fitur, commit, pull/PR & merge, revi
 
 ## Struktur folder
 ```
+README.md                 dokumen ini
 CLAUDE.md                 aturan agent (dibaca setiap sesi)
+AGENTS.md                 penunjuk ke CLAUDE.md untuk agent lain (Cursor, Codex, …)
 CONTRIBUTING.md           aturan kontribusi tim
+CHANGELOG.md              riwayat perubahan per versi (setiap baris menyebut ID task)
+LICENSE                   lisensi MIT
+package.json              script root: init, task, board, e2e, git:setup (+ Playwright)
+.env.example              variabel root untuk docker compose / deploy (placeholder, salin ke .env)
+.gitattributes            line ending LF + aturan merge file bookkeeping task
 project.config.json       stack, perintah dev/lint/test/build, deploy, mode merge (dibuat init)
 .mcp.json                 MCP server sesuai stack (dibuat init)
 .claude/                  skills (slash command) & settings (plugin, izin)
