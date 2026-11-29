@@ -20,7 +20,7 @@ Input: task ID `$ARGUMENTS`.
 4b. **Code review** of the task diff vs `develop` (use the `code-review` plugin / `/code-review` skill if available,
    otherwise review the diff yourself for correctness, security, secrets, and scope creep):
    - important (bug, security, secret, AC mismatch) → fix if inside the plan's scope and re-run step 4; otherwise treat as a failure (step 8)
-   - nits / out-of-scope → one line each in "Follow-ups"
+   - nits / out-of-scope → `node tools/task.mjs finding ... --from <ID>` each (not fixed in this task)
    - add a "Code review" row to the report: findings count + what was fixed
 5. Test case doc `tests/cases/<feature>.md` (create from `tests/cases/_template.md` if missing):
    add/update one row per TC of this task with `Last result`. Manual TC → `⏳ menunggu user`.
@@ -38,4 +38,4 @@ Input: task ID `$ARGUMENTS`.
 - Never weaken or skip a test to make it pass. Never use real credentials in tests.
 
 ## Output (≤ 5 lines)
-`lint ✅ test ✅ 12/12 build ✅ e2e ✅ 3/3 review ✅ 0 important` + manual TC count → next: `/task-accept $ARGUMENTS`
+`lint ✅ test ✅ 12/12 build ✅ e2e ✅ 3/3 review ✅ 0 important` + manual TC count + new findings → next: `/task-accept $ARGUMENTS`

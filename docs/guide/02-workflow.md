@@ -64,6 +64,25 @@ flowchart LR
   merge `develop` → `main`, membuat tag, push. Production ter-deploy.
 - **Kamu:** smoke test production. Task jadi **shipped** dan dipindah ke `tasks/archive/`.
 
+## Temuan (findings): saran dari agent
+Saat bekerja, agent sering menemukan hal di luar task: bug lain, celah keamanan, kode yang perlu dirapikan, ide perbaikan,
+atau dokumentasi yang kurang. Agent **tidak** memperbaikinya diam-diam (agar scope tetap terkendali), tapi:
+1. Mencatatnya di `tasks/FINDINGS.md` (`node tools/task.mjs finding ...`) dengan jenis, tingkat (high/medium/low), lokasi, dan task asalnya.
+2. Menyebutkannya di akhir langkah: _"Temuan baru: F-x1y2z3 (bug/medium) ... Tinjau dengan /findings"_.
+3. Temuan **high** (celah keamanan, data hilang, production rusak) langsung dilaporkan, dan agent bertanya apakah task sekarang dihentikan dulu.
+
+**Kamu** yang memutuskan lewat `/findings`: agent menampilkan tabel temuan + rekomendasi, kamu pilih mana yang
+dijadikan task (otomatis jadi task draft, lanjut `/task-detail`) dan mana yang ditutup (dengan alasan).
+Jumlah temuan terbuka tampil di `tasks/BOARD.md` dan `/status`.
+
+| Jenis | Contoh |
+|---|---|
+| `bug` | validasi tanggal salah di halaman lain |
+| `security` | endpoint tanpa cek otorisasi |
+| `tech-debt` | fungsi duplikat di 3 tempat |
+| `improvement` | pencarian bisa diberi filter |
+| `docs` | dokumen fitur tidak sesuai perilaku |
+
 ## Git (wajib)
 Git adalah bagian wajib framework. Setiap progres juga tercatat di history git.
 | Aturan | Penegak |

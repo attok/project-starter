@@ -12,10 +12,15 @@ Input: task ID `$ARGUMENTS`.
 ## Steps
 1. `node tools/task.mjs show $ARGUMENTS`; read the task file. Allowed status: `planned`, `in-progress` (resume),
    or `testing` / `review` sent back with failures. §3 Plan pending → stop, suggest `/task-plan`.
-2. Status `planned`: write `Approved by user: <YYYY-MM-DD>` in §3, then
+2. Ownership: if frontmatter `assignee` is someone other than `git config user.name`, stop and ask
+   (team members must not work on the same task). Otherwise claim it: `node tools/task.mjs assign $ARGUMENTS`.
+   Status `planned`: write `Approved by user: <YYYY-MM-DD>` in §3, then
    `node tools/task.mjs status $ARGUMENTS in-progress "plan approved"`.
+   Team (`git.mergeVia: "pr"`): `git pull --ff-only` on `develop` before branching, then push the task branch
+   after each commit (`git push -u origin <branch>`) so the team sees progress.
 3. Git: `git status --porcelain` must be empty (otherwise ask the user what to do with the changes).
-   From `develop`: `git switch -c <branch from frontmatter>`, or `git switch <branch>` if it exists.
+   From `develop` (`hotfix/*` branches: from `main`): `git switch -c <branch from frontmatter>`, or `git switch <branch>`
+   if it exists. Branch, commit and merge rules: `CONTRIBUTING.md` §4–6.
 4. Read `project.config.json` for app paths and commands. Execute §3 Steps in order. After each step:
    - tick it `- [x]` in §3
    - add one line to §4 Implementation Log: `- <step>: <what changed> (<files>)`
@@ -38,9 +43,11 @@ Input: task ID `$ARGUMENTS`.
   `verification-before-completion` before step 8, optional `requesting-code-review` on the final diff.
   Never `finishing-a-development-branch`: merging happens only in `/deploy`.
 - Stay inside the plan. To deviate, update §3 first and tell the user in one line.
-- Out-of-scope issue → one line in "Follow-ups", do not fix.
+- Out-of-scope issue (bug, risk, tech debt, idea) → do not fix. Record it:
+  `node tools/task.mjs finding "<summary>" --type <t> --severity <s> --from $ARGUMENTS --where <path:line>`
+  and list it under "Findings" in the task. `high` severity → tell the user right away, in the same message.
 - Never write real values into `.env` files; never hardcode secrets.
 - No e2e runs here (that is /task-test) unless a step needs one.
 
 ## Output (≤ 5 lines)
-Files changed, test status, deviations (if any) → next: `/task-test $ARGUMENTS`
+Files changed, test status, deviations (if any), new findings (`Temuan baru: F-xxx ...`) → next: `/task-test $ARGUMENTS`

@@ -27,4 +27,7 @@
 | Key | App | Wajib | Keterangan | Di-set di staging/prod |
 |---|---|---|---|---|
 | `APP_NAME` | root | ✅ | nama aplikasi | ✅ |
-| `DB_PASSWORD` | root | jika ada DB | password database (compose) | ✅ |
+| `DB_PASSWORD` | root | jika ada DB container | password database (compose) | ✅ |
+| `DATABASE_URL` | app (Node) | jika ada DB | connection string Prisma | ✅ |
+| `*_SUPABASE_URL`, `*_SUPABASE_PUBLISHABLE_KEY` | app | jika Supabase | URL & key publik Supabase (boleh terlihat di browser) | ✅ |
+| `SUPABASE_SECRET_KEY` | app (server) | jika Supabase | key rahasia, **hanya di server**, tanpa prefix `NEXT_PUBLIC_`/`VITE_` | ✅ |

@@ -11,7 +11,7 @@
 | test | ✅ | 12 passed |
 | build | ✅ | |
 | e2e | ✅ | 3 passed |
-| code review | ✅ | 0 important, 2 nit → Follow-ups |
+| code review | ✅ | 0 important, 2 nit → findings F-xxx |
 
 ## Coverage AC
 | AC | TC | Hasil |

@@ -14,8 +14,13 @@ if ! echo "$msg" | grep -Eq '^(feat|fix|chore|docs|test|refactor|perf|style|ci|b
   exit 1
 fi
 
+if [ ${#msg} -gt 72 ]; then
+  echo "✖ Subject commit maks 72 karakter (sekarang ${#msg}). Detail taruh di body (baris ke-3 dst)."
+  exit 1
+fi
+
 branch=$(git symbolic-ref --short HEAD 2>/dev/null)
-if echo "$branch" | grep -Eq '^(feat|fix|chore)/T-[0-9]+'; then
+if echo "$branch" | grep -Eq '^(feat|fix|chore|hotfix)/T-[0-9]+'; then
   if ! echo "$msg" | grep -Eq 'T-[0-9]{3,}'; then
     echo "✖ Commit di branch task ($branch) wajib menyebut ID task, contoh: feat(T-001): ..."
     exit 1

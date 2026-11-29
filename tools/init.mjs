@@ -43,8 +43,25 @@ const STACKS = {
 };
 const NODE_COMMANDS = { install: 'npm install', dev: 'npm run dev', lint: 'npm run lint', test: 'npm test', build: 'npm run build' };
 const PHP_COMMANDS = { install: 'composer install && npm install', dev: 'composer run dev', lint: 'vendor/bin/pint --test', test: 'php artisan test', build: 'npm run build' };
-const DBS = { none: 'Tanpa database', postgres: 'PostgreSQL', mysql: 'MySQL' };
-const DEPLOYS = { 'docker-vps': 'Docker Compose + GitHub Actions + VPS', paas: 'PaaS (Vercel / Railway / Render)' };
+const DBS = {
+  none: 'Tanpa database',
+  postgres: 'PostgreSQL (container lokal / server sendiri)',
+  supabase: 'Supabase (PostgreSQL managed + Auth/Storage, cloud)',
+  mysql: 'MySQL',
+  mariadb: 'MariaDB',
+};
+// Per database: Prisma provider, Laravel driver, port, example URL, whether docker-compose runs it
+const DB_INFO = {
+  postgres: { prisma: 'postgresql', laravel: 'pgsql', port: 5432, container: true, url: 'postgresql://app:CHANGE_ME@localhost:5432/app' },
+  supabase: { prisma: 'postgresql', laravel: 'pgsql', port: 5432, container: false, url: 'postgresql://postgres.PROJECT_REF:CHANGE_ME@aws-0-REGION.pooler.supabase.com:5432/postgres' },
+  mysql: { prisma: 'mysql', laravel: 'mysql', port: 3306, container: true, url: 'mysql://app:CHANGE_ME@localhost:3306/app' },
+  mariadb: { prisma: 'mysql', laravel: 'mariadb', port: 3306, container: true, url: 'mysql://app:CHANGE_ME@localhost:3306/app' },
+};
+const DEPLOYS = {
+  'docker-vps': 'Docker Compose + GitHub Actions + VPS',
+  'vps-ssh': 'VPS Ubuntu via SSH (GitHub Actions → git checkout, build, PM2/php-fpm; tanpa Docker)',
+  paas: 'PaaS (Vercel / Railway / Render)',
+};
 
 // ---------- helpers ----------
 const log = (m) => console.log(`\x1b[36m›\x1b[0m ${m}`);
@@ -132,19 +149,30 @@ if (fs.existsSync(path.join(srcDir, '.gitkeep'))) fs.rmSync(path.join(srcDir, '.
 
 console.log(`\n== Init ${name}: ${stack} / ${db} / ${deploy}${skipInstall ? ' (skip-install)' : ''} ==\n`);
 const overlay = (kind) => copyDir(path.join(STACKS_DIR, stack, kind), ROOT);
-const prismaProvider = db === 'postgres' ? 'postgresql' : 'mysql';
-const dbUrlExample = db === 'postgres' ? 'postgresql://app:CHANGE_ME@localhost:5432/app' : 'mysql://app:CHANGE_ME@localhost:3306/app';
+const D = DB_INFO[db]; // undefined when db === 'none'
+const hasDbContainer = !!D?.container;
+const appendEnv = (p, text) => { const ex = `${p}/.env.example`; write(ex, (exists(ex) ? read(ex) : '') + text); };
 
 function addPrisma(appPath) {
-  if (db === 'none') return;
+  if (!D) return;
   if (!skipInstall) {
-    // Pinned to Prisma 7: Prisma 8 replaced `init --datasource-provider` and dropped MySQL from `orm init`
+    // Pinned to Prisma 7: Prisma 8 replaced `init --datasource-provider` and dropped MySQL from `orm init`.
+    // MariaDB uses Prisma's mysql provider.
     run('npm install @prisma/client@^7', appPath);
     run('npm install -D prisma@^7', appPath);
-    run(`npx prisma init --datasource-provider ${prismaProvider}`, appPath);
+    run(`npx prisma init --datasource-provider ${D.prisma}`, appPath);
   }
-  const ex = `${appPath}/.env.example`;
-  write(ex, (exists(ex) ? read(ex) : '') + `\n# Database (Prisma)\nDATABASE_URL="${dbUrlExample}"\n`);
+  appendEnv(appPath, `\n# Database (Prisma)${db === 'supabase' ? ' — Supabase: Project Settings → Database → Connection string (Session pooler)' : ''}\nDATABASE_URL="${D.url}"\n`);
+}
+
+// Supabase JS client (Auth, Storage, Realtime). Publishable key is public; secret key is server-only.
+function addSupabaseClient(appPath, prefix, { server = true, browser = true, ssr = false } = {}) {
+  if (db !== 'supabase') return;
+  if (!skipInstall) run(`npm install @supabase/supabase-js${ssr ? ' @supabase/ssr' : ''}`, appPath);
+  let env = '\n# Supabase (Project Settings → API)\n';
+  if (browser) env += `${prefix}SUPABASE_URL=https://PROJECT_REF.supabase.co\n${prefix}SUPABASE_PUBLISHABLE_KEY=CHANGE_ME\n`;
+  if (server) env += `${browser ? '' : 'SUPABASE_URL=https://PROJECT_REF.supabase.co\n'}# server-only, JANGAN pakai prefix publik\nSUPABASE_SECRET_KEY=CHANGE_ME\n`;
+  appendEnv(appPath, env);
 }
 
 // ---------- scaffold ----------
@@ -160,6 +188,7 @@ if (stack === 'nextjs') {
     if (!nc || !read(nc).includes('standalone')) console.warn("⚠ Tambahkan output: 'standalone' di next.config secara manual (dibutuhkan Dockerfile).");
   }
   addPrisma('src');
+  addSupabaseClient('src', 'NEXT_PUBLIC_', { ssr: true });
 }
 
 if (stack === 'react-express') {
@@ -174,21 +203,26 @@ if (stack === 'react-express') {
     run('npm install -D typescript tsx vitest supertest @types/express @types/cors @types/node @types/supertest', 'src/api');
   }
   addPrisma('src/api');
+  addSupabaseClient('src/web', 'VITE_', { server: false });
+  addSupabaseClient('src/api', '', { browser: false });
 }
 
 if (stack === 'laravel') {
   run(`composer create-project laravel/laravel src --no-interaction${skipInstall ? ' --no-install --no-scripts' : ''}`);
   overlay('base');
-  if (db !== 'none') {
-    const conn = db === 'postgres' ? 'pgsql' : 'mysql', port = db === 'postgres' ? '5432' : '3306';
+  if (D) {
+    const supa = db === 'supabase';
     for (const f of ['src/.env.example', 'src/.env'].filter(exists)) {
-      write(f, read(f)
-        .replace(/^DB_CONNECTION=.*$/m, `DB_CONNECTION=${conn}`)
+      let s = read(f)
+        .replace(/^DB_CONNECTION=.*$/m, `DB_CONNECTION=${D.laravel}`)
         .replace(/^#\s*(DB_(HOST|PORT|DATABASE|USERNAME|PASSWORD)=)/gm, '$1')
-        .replace(/^DB_PORT=.*$/m, `DB_PORT=${port}`)
-        .replace(/^DB_DATABASE=.*$/m, 'DB_DATABASE=app')
-        .replace(/^DB_USERNAME=.*$/m, 'DB_USERNAME=app')
-        .replace(/^DB_PASSWORD=.*$/m, f.endsWith('.example') ? 'DB_PASSWORD=CHANGE_ME' : 'DB_PASSWORD='));
+        .replace(/^DB_HOST=.*$/m, `DB_HOST=${supa ? 'aws-0-REGION.pooler.supabase.com' : '127.0.0.1'}`)
+        .replace(/^DB_PORT=.*$/m, `DB_PORT=${D.port}`)
+        .replace(/^DB_DATABASE=.*$/m, `DB_DATABASE=${supa ? 'postgres' : 'app'}`)
+        .replace(/^DB_USERNAME=.*$/m, `DB_USERNAME=${supa ? 'postgres.PROJECT_REF' : 'app'}`)
+        .replace(/^DB_PASSWORD=.*$/m, f.endsWith('.example') ? 'DB_PASSWORD=CHANGE_ME' : 'DB_PASSWORD=');
+      if (supa && !/^DB_SSLMODE=/m.test(s)) s = s.replace(/^(DB_PASSWORD=.*)$/m, '$1\nDB_SSLMODE=require');
+      write(f, s);
     }
   }
   if (!skipInstall) {
@@ -208,16 +242,20 @@ const mcpServers = {
 };
 if (stack === 'nextjs') mcpServers['next-devtools'] = npxServer('next-devtools-mcp@latest');
 if (stack === 'laravel') mcpServers['laravel-boost'] = { command: 'php', args: ['src/artisan', 'boost:mcp'] };
+// Supabase MCP: read-only by default (schema, logs, docs). Remove ?read_only=true to allow writes.
+if (db === 'supabase') mcpServers.supabase = { type: 'http', url: 'https://mcp.supabase.com/mcp?read_only=true' };
 write('.mcp.json', JSON.stringify({ mcpServers }, null, 2) + '\n');
 ok(`.mcp.json: ${Object.keys(mcpServers).join(', ')}`);
 
 // ---------- env files ----------
 let rootEnv = read('.env.example').replace(/^APP_NAME=.*$/m, `APP_NAME=${name}`);
-if (db === 'mysql') rootEnv += 'DB_ROOT_PASSWORD=CHANGE_ME\n';
+if (db === 'mysql' || db === 'mariadb') rootEnv += 'DB_ROOT_PASSWORD=CHANGE_ME\n';
+if (!hasDbContainer) rootEnv = rootEnv.replace(/^# Database[\s\S]*?DB_PASSWORD=CHANGE_ME\n/m, ''); // managed DB or none: no compose db
 if (deploy === 'docker-vps') rootEnv += `\n# Docker image (diisi otomatis oleh GitHub Actions saat deploy)\nIMAGE_PREFIX=local\nIMAGE_TAG=latest\nWEB_PORT=${stack === 'react-express' ? 80 : S.apps[0].port}\n`;
 write('.env.example', rootEnv);
 for (const p of ['.', ...S.apps.map((a) => a.path)]) {
   const ex = path.join(p, '.env.example'), env = path.join(p, '.env');
+  if (exists(ex)) write(ex, read(ex).replace(/^(\w*APP_NAME)=my-app$/gm, `$1=${name}`));
   if (exists(ex) && !exists(env)) { fs.copyFileSync(path.join(ROOT, ex), path.join(ROOT, env)); ok(`${env} dibuat dari .env.example (isi nilai asli!)`); }
 }
 
@@ -290,7 +328,23 @@ jobs:${S.apps.map(ciJob).join('')}
 if (deploy === 'docker-vps') {
   overlay('docker');
   const image = (app) => `\${IMAGE_PREFIX:-local}/${name}-${app}:\${IMAGE_TAG:-latest}`;
-  const dbService = db === 'none' ? '' : db === 'postgres' ? `
+  const mariadbService = `
+  db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: \${DB_NAME}
+      MARIADB_USER: \${DB_USER}
+      MARIADB_PASSWORD: \${DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: \${DB_ROOT_PASSWORD}
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 10s
+      retries: 5
+`;
+  const dbService = !hasDbContainer ? '' : db === 'mariadb' ? mariadbService : db === 'postgres' ? `
   db:
     image: postgres:17-alpine
     restart: unless-stopped
@@ -320,7 +374,7 @@ if (deploy === 'docker-vps') {
       interval: 10s
       retries: 5
 `;
-  const dependsDb = db === 'none' ? '' : `
+  const dependsDb = !hasDbContainer ? '' : `
     depends_on:
       db:
         condition: service_healthy`;
@@ -341,7 +395,7 @@ if (deploy === 'docker-vps') {
   }).join('');
   write('docker-compose.yml', `# Satu file untuk local, staging, production. Perbedaan environment ada di .env server.
 # Server: simpan docker-compose.yml + .env di DEPLOY_PATH. Image di-pull dari GHCR.
-services:${services}${dbService}${db === 'none' ? '' : '\nvolumes:\n  db-data:\n'}`);
+services:${services}${dbService}${hasDbContainer ? '\nvolumes:\n  db-data:\n' : ''}`);
 
   const buildSteps = S.apps.map((app) => `
       - name: Build & push ${app.name}
@@ -407,6 +461,129 @@ ${buildSteps}
   write('.github/workflows/deploy-production.yml', deployWf('production', "  push:\n    tags: ['v*']", gh('github.ref_name')));
 }
 
+// ---------- VPS Ubuntu via SSH (no Docker) ----------
+if (deploy === 'vps-ssh') {
+  const prisma = (dir) => (D && fs.existsSync(path.join(ROOT, dir, 'prisma')) ? 'npx prisma migrate deploy\n' : '');
+  const health = (port, p) => `for i in 1 2 3 4 5 6 7 8 9 10; do curl -fsS http://127.0.0.1:${port}${p} >/dev/null && break; sleep 3; done
+curl -fsS http://127.0.0.1:${port}${p} >/dev/null || { echo "✖ health check gagal :${port}${p}"; exit 1; }
+`;
+  const steps = {
+    nextjs: `cd src
+npm ci
+${prisma('src')}npm run build
+cd ..
+pm2 startOrReload deploy/ecosystem.config.cjs --update-env
+pm2 save
+${health(3000, '/api/health')}`,
+    'react-express': `(cd src/api && npm ci && ${prisma('src/api').trim() ? 'npx prisma migrate deploy && ' : ''}npm run build)
+(cd src/web && npm ci && npm run build)   # nginx serves src/web/dist
+pm2 startOrReload deploy/ecosystem.config.cjs --update-env
+pm2 save
+${health(4000, '/api/health')}`,
+    laravel: `cd src
+composer install --no-dev --optimize-autoloader --no-interaction
+npm ci && npm run build
+php artisan migrate --force
+php artisan optimize
+php artisan queue:restart || true
+sudo systemctl reload "$PHP_FPM_SERVICE"   # butuh sudoers NOPASSWD, lihat docs/guide/03-deploy.md`,
+  }[stack];
+  write('deploy/deploy.sh', `#!/usr/bin/env bash
+# Dijalankan DI SERVER oleh GitHub Actions setelah 'git checkout <commit>'.
+# Manual / rollback:  git fetch --all --tags && git checkout -f v0.1.0 && bash deploy/deploy.sh production
+set -euo pipefail
+DEPLOY_ENV="$1"            # staging | production (dipakai untuk nama proses PM2)
+export DEPLOY_ENV
+PHP_FPM_SERVICE="php8.4-fpm"
+cd "$(dirname "$0")/.."
+echo "› deploy $DEPLOY_ENV @ $(git rev-parse --short HEAD)"
+${steps}
+echo "✔ deployed $DEPLOY_ENV @ $(git rev-parse --short HEAD)"
+`);
+  try { fs.chmodSync(path.join(ROOT, 'deploy', 'deploy.sh'), 0o755); } catch { /* windows */ }
+
+  if (stack !== 'laravel') {
+    const proc = stack === 'nextjs'
+      ? `{ name: \`${name}-web-\${env}\`, cwd: 'src', script: 'node_modules/next/dist/bin/next', args: 'start -p 3000' }`
+      : `{ name: \`${name}-api-\${env}\`, cwd: 'src/api', script: 'dist/server.js' }`;
+    write('deploy/ecosystem.config.cjs', `// PM2 process file. Satu server = satu environment (disarankan).
+// Staging & production di server yang sama? Ubah port per environment.
+const env = process.env.DEPLOY_ENV || 'production';
+module.exports = {
+  apps: [
+    { ...${proc}, env: { NODE_ENV: 'production' }, max_memory_restart: '512M' },
+  ],
+};
+`);
+  }
+
+  const nginx = {
+    nextjs: `  location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }`,
+    'react-express': `  root /var/www/${name}/src/web/dist;
+  index index.html;
+  location /api/ {
+    proxy_pass http://127.0.0.1:4000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  }
+  location / { try_files $uri /index.html; }`,
+    laravel: `  root /var/www/${name}/src/public;
+  index index.php;
+  location / { try_files $uri $uri/ /index.php?$query_string; }
+  location ~ \\.php$ {
+    include snippets/fastcgi-php.conf;
+    fastcgi_pass unix:/run/php/php8.4-fpm.sock;
+  }
+  location ~ /\\.(?!well-known) { deny all; }`,
+  }[stack];
+  write('deploy/nginx.conf.example', `# /etc/nginx/sites-available/${name}  → ln -s ke sites-enabled, lalu: sudo certbot --nginx -d example.com
+server {
+  listen 80;
+  server_name example.com;
+${nginx}
+}
+`);
+
+  const vpsWf = (envName, on) => `name: Deploy ${envName} (VPS SSH)
+on:
+${on}
+  workflow_dispatch:
+
+concurrency: deploy-${envName}
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: ${envName}
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${gh('secrets.SSH_HOST')}
+          username: ${gh('secrets.SSH_USER')}
+          key: ${gh('secrets.SSH_KEY')}
+          port: ${gh("secrets.SSH_PORT || 22")}
+          command_timeout: 30m
+          script: |
+            set -e
+            cd ${gh('secrets.DEPLOY_PATH')}
+            git fetch --all --tags --prune
+            git checkout -f ${gh('github.sha')}
+            bash deploy/deploy.sh ${envName}
+`;
+  write('.github/workflows/deploy-staging.yml', vpsWf('staging', '  push:\n    branches: [develop]'));
+  write('.github/workflows/deploy-production.yml', vpsWf('production', "  push:\n    tags: ['v*']"));
+}
+
 // ---------- project.config.json ----------
 const apps = S.apps.map((a) => ({ name: a.name, path: a.path, port: a.port, commands: a.kind === 'php' ? PHP_COMMANDS : NODE_COMMANDS }));
 write('project.config.json', JSON.stringify({
@@ -414,6 +591,8 @@ write('project.config.json', JSON.stringify({
   name, stack, db, deploy,
   apps,
   e2e: { command: 'npm run e2e', baseUrl: S.e2eBase },
+  // mergeVia: 'local' (solo: /deploy merges locally) | 'pr' (team: merge through reviewed pull requests)
+  git: cfg0.git ?? { mergeVia: 'local', reviewers: [] },
   environments: { staging: { branch: 'develop', url: '' }, production: { branch: 'main', url: '' } },
 }, null, 2) + '\n');
 editJson('package.json', (p) => { p.name = name; });
@@ -428,7 +607,7 @@ write('docs/tech/architecture.md', `# Architecture
 | Item | Nilai |
 |---|---|
 | Stack | ${S.label} |
-| Database | ${DBS[db]}${db !== 'none' && stack !== 'laravel' ? ' via Prisma' : db !== 'none' ? ' via Eloquent' : ''} |
+| Database | ${DBS[db]}${D && stack !== 'laravel' ? ' via Prisma 7' : D ? ` via Eloquent (driver ${D.laravel})` : ''}${db === 'supabase' ? ' + @supabase/supabase-js' : ''} |
 | Deploy | ${DEPLOYS[deploy]} |
 | E2E | Playwright (\`tests/e2e\`), base URL ${S.e2eBase} |
 

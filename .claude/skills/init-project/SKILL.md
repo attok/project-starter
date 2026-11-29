@@ -12,8 +12,10 @@ disable-model-invocation: true
    the exact command to fix it and stop.
    Ask in ONE AskUserQuestion call (4 questions):
    - **Stack**: `nextjs` (Next.js fullstack + TS + Tailwind) | `react-express` (React Vite + Express API, TS) | `laravel` (Laravel)
-   - **Database**: `none` | `postgres` | `mysql`
-   - **Deploy**: `docker-vps` (Docker Compose + GitHub Actions + VPS) | `paas` (Vercel / Railway / Render)
+   - **Database**: `none` | `postgres` | `supabase` (managed Postgres + Auth/Storage) | `mysql` | `mariadb`
+     (AskUserQuestion allows 4 options: offer postgres, supabase, mysql, mariadb; "none" via Other)
+   - **Deploy**: `docker-vps` (Docker Compose + GHCR + VPS) | `vps-ssh` (Ubuntu VPS, SSH from GitHub Actions,
+     PM2/php-fpm, no Docker) | `paas` (Vercel / Railway / Render)
    - **Project name** (kebab-case) — offer the current folder name as the first option
    Then ask once (free text): the URL of an **empty** git remote repo for this project, or "nanti".
 3. Run (it can take a few minutes; run in background if your tool allows and wait for it):

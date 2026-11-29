@@ -6,6 +6,7 @@
 
 # Task bookkeeping: avoid merge conflicts when several task branches merge into develop
 tasks/LOG.md merge=union
+tasks/FINDINGS.md merge=union
 # BOARD.md is generated: keep ours on merge, then regenerate with `node tools/task.mjs board`
 # (driver registered by `npm run git:setup`)
 tasks/BOARD.md merge=ours

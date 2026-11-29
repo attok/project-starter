@@ -5,7 +5,8 @@
 branch=$(git symbolic-ref --short HEAD 2>/dev/null)
 git_dir=$(git rev-parse --git-dir)
 if [ "$branch" = "main" ] && [ ! -f "$git_dir/MERGE_HEAD" ] && [ "$ALLOW_MAIN_COMMIT" != "1" ]; then
-  echo "✖ Commit langsung ke main dilarang. Kerjakan di branch task (feat/T-xxx-...) dari develop."
+  echo "✖ Commit langsung ke main dilarang. Kerjakan di branch task (feat/T-xxx-...) dari develop,"
+  echo "  atau hotfix/T-xxx-... dari main untuk perbaikan darurat production."
   echo "  Rilis ke main hanya lewat /deploy production (merge develop → main)."
   exit 1
 fi

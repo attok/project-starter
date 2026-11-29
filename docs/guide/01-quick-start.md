@@ -7,6 +7,8 @@
 | Disarankan | Repo kosong di GitHub/GitLab untuk project ini (remote `origin`) |
 | Laravel | PHP ≥ 8.3, Composer |
 | Deploy Docker + VPS | Docker (lokal opsional), akun GitHub, server VPS dengan Docker |
+| Deploy VPS SSH | akun GitHub, server Ubuntu (Node/PM2 atau PHP-FPM, Nginx) |
+| Database Supabase | akun Supabase, 1 project per environment |
 | Deploy PaaS | Akun Vercel / Railway / Render |
 
 ## Langkah
@@ -43,6 +45,7 @@
    | playwright | semua | agent bisa membuka browser untuk cek UI & skenario AC |
    | next-devtools | Next.js | error build/runtime, route, docs Next.js |
    | laravel-boost | Laravel | artisan, skema DB, log, docs Laravel sesuai versi |
+   | supabase | DB Supabase | skema, log, docs Supabase (read-only, login OAuth saat pertama dipakai) |
 
    Saat Claude Code dibuka ulang, setujui server MCP project yang ditawarkan (cek dengan `/mcp`).
 4. **Isi secret** di file `.env` yang dibuat init (lihat [04-env-secrets.md](04-env-secrets.md)).
@@ -53,12 +56,14 @@
 ## Hasil init
 - `src/`: kode aplikasi sesuai stack, plus contoh health check & test-nya
 - `project.config.json`: stack + perintah dev/lint/test/build (dibaca semua skill)
-- `.github/workflows/`: CI (lint, test, build, scan secret) + deploy (jika Docker+VPS)
+- `.github/workflows/`: CI (lint, test, build, scan secret) + deploy staging/production (Docker+VPS atau VPS SSH);
+  untuk VPS SSH juga `deploy/deploy.sh`, `deploy/ecosystem.config.cjs`, `deploy/nginx.conf.example`
 - `docs/product/overview.md`, `tasks/ROADMAP.md`, task draft untuk setiap fitur inti
 - Git repo dengan branch `main` dan `develop` (kamu bekerja dari `develop`), git hooks aktif,
   dan kedua branch sudah di-push bila remote diisi
 
 ## Anggota tim yang clone project
+Ikuti [CONTRIBUTING.md §1](../../CONTRIBUTING.md#1-onboarding-anggota-baru). Intinya:
 Hooks git tidak ikut ter-clone otomatis. Setelah clone, jalankan sekali:
 ```
 npm run git:setup

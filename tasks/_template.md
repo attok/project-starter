@@ -7,6 +7,7 @@ priority: {{PRIORITY}}
 size: {{SIZE}}
 feature: {{FEATURE}}
 branch: {{BRANCH}}
+assignee: {{ASSIGNEE}}
 created: {{DATE}}
 updated: {{DATE}}
 ---
@@ -72,5 +73,6 @@ _pending_
 ## Blockers
 -
 
-## Follow-ups
+## Findings
+<!-- temuan di luar scope: ID dari `node tools/task.mjs finding` (dikelola di tasks/FINDINGS.md) -->
 -

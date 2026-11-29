@@ -12,10 +12,12 @@ ide → /task-new → /task-detail → /task-plan → /task-implement → /task-
 - **Task management**: setiap task punya satu file berisi request, detail, plan, log implementasi, hasil test, acceptance, dan ship. Board, log progres, dan roadmap diperbarui otomatis.
 - **Gate yang jelas**: tidak ada coding sebelum plan disetujui. Tidak ada `done` sebelum Definition of Done lulus. Tidak ada deploy sebelum `done`.
 - **Dokumentasi built-in**: dokumen fitur & proses bisnis (diagram mermaid), dokumen test case, laporan test, CHANGELOG.
-- **Pilih stack saat init**: Next.js fullstack, React (Vite) + Express, atau Laravel. Database: none / PostgreSQL / MySQL.
-- **Deploy**: Docker + VPS (GitHub Actions + GHCR) atau PaaS (Vercel / Railway / Render), dengan environment staging & production.
+- **Pilih stack saat init**: Next.js fullstack, React (Vite) + Express, atau Laravel. Database: none / PostgreSQL / Supabase / MySQL / MariaDB.
+- **Deploy**: Docker + VPS (GitHub Actions + GHCR), VPS Ubuntu via SSH tanpa Docker (GitHub Actions + PM2/php-fpm), atau PaaS (Vercel / Railway / Render), dengan environment staging & production.
+- **Siap tim**: assignee per task, mode merge lewat Pull Request + review, aturan branch/commit/PR di [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Git wajib**: branch per task, hook menolak commit ke `main`, file `.env`/secret, dan format commit yang salah. Setiap perubahan status task otomatis di-commit.
 - **Secret aman**: semua credential hanya di `.env`. Agent diblokir membaca `.env`, hook dan CI (gitleaks) memindai secret.
+- **Agent memberi saran**: bug/risiko/ide di luar scope dicatat sebagai temuan (`tasks/FINDINGS.md`), kamu pilih lewat `/findings` mana yang jadi task.
 - **Hemat token**: aturan agent ringkas, bookkeeping dikerjakan script (`tools/task.mjs`), satu task per sesi.
 
 ## Mulai
@@ -59,6 +61,7 @@ Lengkap: [docs/guide/02-workflow.md](docs/guide/02-workflow.md)
 | `playwright` | semua | Agent bisa membuka browser untuk cek UI & skenario AC |
 | `next-devtools` | Next.js | Error build/runtime, route, docs Next.js |
 | `laravel-boost` | Laravel | Artisan, skema DB, log, docs Laravel sesuai versi |
+| `supabase` | DB Supabase | Skema, log, docs Supabase (default read-only) |
 
 Plugin & MCP adalah **teknik di dalam alur**: alur, gate, dan lokasi file tetap mengikuti framework ini ([CLAUDE.md](CLAUDE.md) bagian 9–10).
 
@@ -74,6 +77,7 @@ Plugin & MCP adalah **teknik di dalam alur**: alur, gate, dan lokasi file tetap 
 | `/task-accept` | Acceptance test bersama user |
 | `/deploy` | Deploy ke staging / production |
 | `/status` | Ringkasan project & saran langkah berikutnya |
+| `/findings` | Tinjau temuan agent (bug, security, tech debt, ide): jadikan task atau tutup |
 
 ## Struktur
 ```
@@ -93,6 +97,7 @@ tools/               init.mjs (wizard), task.mjs (task CLI)
 node tools/task.mjs list              daftar task aktif
 node tools/task.mjs show T-001        status & bagian task yang sudah terisi
 node tools/task.mjs check T-001       cek Definition of Done
+node tools/task.mjs findings          temuan terbuka dari agent
 node tools/task.mjs help              semua perintah
 ```
 
@@ -106,7 +111,8 @@ node tools/task.mjs help              semua perintah
 - Format commit: `feat(T-001): add login form` (dipaksa hook `commit-msg`).
 - Hook `pre-commit` menolak commit langsung ke `main`, file `.env`, dan pola secret.
 - Anggota tim yang baru clone: jalankan `npm run git:setup` sekali untuk mengaktifkan hooks.
-- Detail: [docs/guide/02-workflow.md](docs/guide/02-workflow.md#git-wajib)
+- Aturan lengkap membuat branch & fitur, commit, pull/PR & merge, review, hotfix: **[CONTRIBUTING.md](CONTRIBUTING.md)**
+- Ringkasan alur git: [docs/guide/02-workflow.md](docs/guide/02-workflow.md#git-wajib)
 
 ## Aturan penting
 - Credential/secret **hanya di `.env`**, tidak pernah di-commit: [docs/guide/04-env-secrets.md](docs/guide/04-env-secrets.md)
@@ -115,4 +121,4 @@ node tools/task.mjs help              semua perintah
 - Tips efektif & hemat token: [docs/guide/05-tips-hemat-token.md](docs/guide/05-tips-hemat-token.md)
 
 ## Prasyarat
-Node.js ≥ 22, npm, **Git (wajib, dengan `user.name` & `user.email`)**, Claude Code. Laravel: PHP ≥ 8.3 + Composer. Docker + VPS: akun GitHub + server dengan Docker.
+Node.js ≥ 22, npm, **Git (wajib, dengan `user.name` & `user.email`)**, Claude Code. Laravel: PHP ≥ 8.3 + Composer. Docker + VPS: server dengan Docker. VPS SSH: server Ubuntu. Supabase: akun Supabase.

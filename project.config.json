@@ -5,9 +5,22 @@
   "db": null,
   "deploy": null,
   "apps": [],
-  "e2e": { "command": "npm run e2e", "baseUrl": "http://localhost:3000" },
+  "e2e": {
+    "command": "npm run e2e",
+    "baseUrl": "http://localhost:3000"
+  },
   "environments": {
-    "staging": { "branch": "develop", "url": "" },
-    "production": { "branch": "main", "url": "" }
+    "staging": {
+      "branch": "develop",
+      "url": ""
+    },
+    "production": {
+      "branch": "main",
+      "url": ""
+    }
+  },
+  "git": {
+    "mergeVia": "local",
+    "reviewers": []
   }
 }

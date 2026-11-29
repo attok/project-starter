@@ -40,8 +40,12 @@ Never paste long file contents into chat — refer to `path:line`.
   (size S tasks may do detail + plan in one step, but still wait for approval).
 - If the plan must change during implementation: update §3 Plan, tell the user in one line.
 - One task per session. When done, suggest `/clear` before the next task.
-- Out-of-scope findings (bugs, refactors, ideas): do NOT fix. Add one line to the task's
-  "Follow-ups" and suggest `/task-new`.
+- Out-of-scope findings (bugs, security risks, tech debt, ideas, doc gaps): do NOT fix. Record each with
+  `node tools/task.mjs finding "<summary>" --type bug|security|tech-debt|improvement|docs --severity high|medium|low --from <ID> --where <path:line>`
+  (always pass `--from` on a task branch), list the IDs under "Findings" in the task, and suggest them to the user
+  in the step's closing lines: `Temuan baru: F-xxx (...). Tinjau dengan /findings.`
+  `high` (security hole, data loss, production broken) → tell the user immediately and ask whether to stop the current task.
+  Only the user decides to promote (`/findings`) or dismiss. Never promote on your own.
 
 ## 4. Task CLI (deterministic bookkeeping)
 ```
@@ -94,7 +98,10 @@ Git is required. No git repo or a missing `.githooks` setup → stop and tell th
   those files separately and don't pass `--no-commit` unless the user asks.
 - Never leave code changes uncommitted at the end of a skill. `task.mjs check` fails on a dirty tree.
 - Never `--no-verify`, never force-push, never rewrite pushed history. If a hook blocks you, fix the cause.
-- Never push, merge to `main`, tag, or deploy unless executing `/deploy` with the user's go-ahead.
+- Never push, merge to `main`, tag, or deploy unless executing `/deploy` with the user's go-ahead
+  (exception: pushing your own task branch in team mode, see /task-implement).
+- Team: `project.config.json` → `git.mergeVia: "pr"` means merges only through reviewed PRs. A task whose
+  `assignee` is another person is not yours: don't edit it, ask. Branch & feature, commit, pull/PR & merge, hotfix rules: `CONTRIBUTING.md` §4–6. Follow them exactly.
 
 ## 9. Plugins (techniques, not a second workflow)
 `.claude/settings.json` enables five plugins. Use them as **techniques inside our steps**.
@@ -106,7 +113,7 @@ the same principles by hand.
 | `andrej-karpathy-skills` (karpathy-guidelines) | Always on: think before coding (state assumptions), simplicity first, surgical changes (touch only what the AC needs), goal-driven execution (verifiable success criteria = our AC/TC) |
 | `frontend-design` | Any task with UI: in /task-plan pick a clear visual direction (type, color, layout) and note it in §3; in /task-implement build UI to that direction, not generic defaults. Record design tokens/decisions in `docs/tech/decisions.md` once per project |
 | `modern-web-guidance` | Any HTML/CSS/client-side JS work (forms, dialogs, layout, animation, performance): search it **before** writing that code in /task-plan and /task-implement, and prefer the modern platform API it recommends over old patterns or extra libraries |
-| `code-review` | Mandatory review of the task diff (`develop...<branch>`) in /task-test. Correctness/security findings → fix in scope or send back to in-progress; nits → "Follow-ups". Built-in `/code-review` works too |
+| `code-review` | Mandatory review of the task diff (`develop...<branch>`) in /task-test. Correctness/security findings → fix in scope or send back to in-progress; nits → `task.mjs finding`. Built-in `/code-review` works too |
 | `superpowers` | Process techniques per step, see the table below |
 
 Superpowers mapping:
@@ -131,6 +138,7 @@ branches. Merging and shipping happen only through `/deploy`. Specs and plans li
 | `playwright` | /task-test exploratory checks and /task-accept pre-checks of UI AC (screenshot, console errors) | Asking the user to check things you can verify yourself |
 | `next-devtools` (Next.js) | Build/runtime errors, routes, Next.js docs | Scanning `.next/` or logs by hand |
 | `laravel-boost` (Laravel) | DB schema, artisan commands, logs, last error, version-specific Laravel docs | Reading migrations one by one, `tinker` guesswork |
+| `supabase` (DB supabase) | Tables, RLS policies, logs, Supabase docs (read-only) | Guessing schema; never use it to change production data |
 
 Rules: MCP output counts toward the read budget, so query narrowly. Never send secrets or `.env` values to an MCP
 server. Pre-checks with `playwright` don't replace the user's acceptance in /task-accept.

@@ -97,6 +97,8 @@ const inGit = () => git('rev-parse', '--is-inside-work-tree').stdout?.trim() ===
 function autoCommit(id, msg, flags = {}) {
   if (flags['no-commit'] || !inGit()) return;
   git('add', '--', 'tasks');
+  const subject = `chore(${id}): ${msg}`;
+  msg = subject.length > 72 ? msg.slice(0, 72 - subject.length - 1).trimEnd() + '…' : msg; // commit-msg hook: ≤ 72 chars
   const r = git('commit', '-q', '-m', `chore(${id}): ${msg}`, '--', 'tasks');
   const out = `${r.stdout}${r.stderr}`;
   if (r.status === 0) console.log(`  ↳ committed: chore(${id}): ${msg}`);
@@ -112,7 +114,8 @@ function appendLog(id, status, note = '') {
 function cmdNew({ pos, flags }) {
   const title = pos.join(' ').trim();
   if (!title) die('Judul wajib: node tools/task.mjs new "Judul task" --type feature --feature auth');
-  const type = flags.type || 'feature';
+  const type = flags.hotfix ? 'bug' : flags.type || 'feature'; // --hotfix: urgent production fix, branch from main
+  if (flags.hotfix) flags.priority = 'P1';
   if (!TYPES.includes(type)) die(`type harus salah satu: ${TYPES.join(', ')}`);
   const max = taskFiles().reduce((m, f) => Math.max(m, Number(path.basename(f).match(/^T-(\d+)/)[1])), 0);
   const id = `T-${String(max + 1).padStart(3, '0')}`;
@@ -120,7 +123,8 @@ function cmdNew({ pos, flags }) {
   const feature = flags.feature ? slugify(String(flags.feature)) : 'tbd';
   const vars = {
     ID: id, TITLE: title, TYPE: type, PRIORITY: flags.priority || 'P2', SIZE: flags.size || 'M',
-    FEATURE: feature, BRANCH: `${BRANCH_PREFIX[type]}/${id}-${slug}`, DATE: today(),
+    FEATURE: feature, BRANCH: `${flags.hotfix ? 'hotfix' : BRANCH_PREFIX[type]}/${id}-${slug}`, DATE: today(),
+    ASSIGNEE: flags.assignee && flags.assignee !== true ? String(flags.assignee) : '-',
   };
   let text = fs.readFileSync(TEMPLATE, 'utf8').replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? `{{${k}}}`);
   if (flags.request) text = text.replace(/(## 1\. Request\n(?:<!--.*-->\n)?)_pending_/, `$1${flags.request}`);
@@ -130,6 +134,90 @@ function cmdNew({ pos, flags }) {
   writeBoard();
   console.log(`✔ ${id} dibuat → ${rel(file)}`);
   autoCommit(id, `create task: ${title}`, flags);
+  return id;
+}
+
+// ---------- findings inbox (tasks/FINDINGS.md) ----------
+// Out-of-scope discoveries are recorded here, never fixed in passing. The user promotes or dismisses them.
+// Line format: - [open] F-xxxxxx | type | severity | from | where | summary | date
+const FINDINGS = path.join(TASKS, 'FINDINGS.md');
+const F_TYPES = ['bug', 'security', 'tech-debt', 'improvement', 'docs'];
+const F_SEV = ['high', 'medium', 'low'];
+const F_RE = /^- \[([^\]]+)\] (F-[a-z0-9]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \| (.+) \| (\d{4}-\d{2}-\d{2})$/;
+
+function readFindings() {
+  if (!fs.existsSync(FINDINGS)) return [];
+  return fs.readFileSync(FINDINGS, 'utf8').split(/\r?\n/).map((line) => {
+    const m = line.match(F_RE);
+    return m && { line, state: m[1], id: m[2], type: m[3].trim(), severity: m[4].trim(), from: m[5].trim(), where: m[6].trim(), summary: m[7].trim(), date: m[8] };
+  }).filter(Boolean);
+}
+const isOpen = (f) => f.state === 'open';
+const sevRank = (s) => F_SEV.indexOf(s);
+
+function setFindingState(f, state) {
+  const text = fs.readFileSync(FINDINGS, 'utf8');
+  fs.writeFileSync(FINDINGS, text.replace(f.line, f.line.replace(`[${f.state}]`, `[${state.replaceAll(']', ')')}]`)));
+}
+
+function findFinding(id) {
+  const f = readFindings().find((x) => x.id.toLowerCase() === String(id || '').toLowerCase());
+  if (!f) die(`Temuan ${id} tidak ditemukan`);
+  return f;
+}
+
+function cmdFinding({ pos, flags }) {
+  const summary = pos.join(' ').replace(/\|/g, '/').trim();
+  if (!summary) die('Ringkasan wajib: node tools/task.mjs finding "<ringkasan>" --type bug --severity medium --from T-001 --where src/x.ts:12');
+  const type = flags.type || 'bug', severity = flags.severity || 'medium';
+  if (!F_TYPES.includes(type)) die(`type harus salah satu: ${F_TYPES.join(', ')}`);
+  if (!F_SEV.includes(severity)) die(`severity harus salah satu: ${F_SEV.join(', ')}`);
+  const from = flags.from && flags.from !== true ? normalizeId(flags.from) : '-';
+  const where = flags.where && flags.where !== true ? String(flags.where).replace(/\|/g, '/') : '-';
+  const id = `F-${Date.now().toString(36).slice(-6)}`; // time-based: no ID collisions across branches
+  if (!fs.existsSync(FINDINGS)) fs.writeFileSync(FINDINGS, '# Findings (temuan)\n\nDitulis oleh `node tools/task.mjs finding`. Tinjau dengan `/findings`.\nStatus: `open` → `promoted → T-xxx` | `dismissed: alasan`.\n\n');
+  fs.appendFileSync(FINDINGS, `- [open] ${id} | ${type} | ${severity} | ${from} | ${where} | ${summary} | ${today()}\n`);
+  appendLog(from, 'finding', `${id} ${type}/${severity}: ${summary}`);
+  writeBoard();
+  console.log(`✔ ${id} dicatat (${type}/${severity})${severity === 'high' ? ' — HIGH: laporkan ke user sekarang' : ''}`);
+  autoCommit(from !== '-' ? from : 'findings', `record finding ${id}`, flags);
+}
+
+function cmdFindings({ flags }) {
+  const list = readFindings().filter((f) => flags.all || isOpen(f)).sort((a, b) => sevRank(a.severity) - sevRank(b.severity));
+  if (!list.length) return console.log(flags.all ? '(belum ada temuan)' : '(tidak ada temuan terbuka)');
+  for (const f of list) console.log(`${f.id} [${f.state}] ${f.severity.toUpperCase()} ${f.type} — ${f.summary}${f.where !== '-' ? ` (${f.where})` : ''}${f.from !== '-' ? ` ← ${f.from}` : ''}`);
+}
+
+function cmdPromote({ pos, flags }) {
+  const f = findFinding(pos[0]);
+  if (!isOpen(f)) die(`${f.id} sudah ${f.state}`);
+  const type = ['bug', 'security'].includes(f.type) ? 'bug' : f.type === 'improvement' ? 'feature' : 'chore';
+  const priority = { high: 'P1', medium: 'P2', low: 'P3' }[f.severity];
+  const title = f.summary.length > 60 ? f.summary.slice(0, 59).trimEnd() + '…' : f.summary;
+  const id = cmdNew({
+    pos: [title],
+    flags: { ...flags, type, priority, size: flags.size || 'S', 'no-commit': true,
+      request: `Dari temuan ${f.id} (${f.type}/${f.severity})${f.from !== '-' ? `, ditemukan saat ${f.from}` : ''}${f.where !== '-' ? `, lokasi \`${f.where}\`` : ''}: ${f.summary}` },
+  });
+  setFindingState(f, `promoted → ${id}`);
+  appendLog(id, 'draft', `promoted from ${f.id}`);
+  writeBoard();
+  console.log(`✔ ${f.id} → ${id}`);
+  autoCommit(id, `promote finding ${f.id}`, flags);
+}
+
+function cmdDismiss({ pos, flags }) {
+  const [fid, ...reason] = pos;
+  const f = findFinding(fid);
+  if (!isOpen(f)) die(`${f.id} sudah ${f.state}`);
+  const why = reason.join(' ').replace(/\|/g, '/').trim();
+  if (!why) die('Alasan wajib: node tools/task.mjs dismiss F-xxx "<alasan>"');
+  setFindingState(f, `dismissed: ${why}`);
+  appendLog('-', 'finding', `${f.id} dismissed: ${why}`);
+  writeBoard();
+  console.log(`✔ ${f.id} dismissed`);
+  autoCommit('findings', `dismiss finding ${f.id}`, flags);
 }
 
 function cmdStatus({ pos, flags }) {
@@ -141,7 +229,10 @@ function cmdStatus({ pos, flags }) {
   const prevStatus = t.fm.status;
   if (status === 'in-progress' && isPending(sec['3'])) die('Gate: §3 Plan belum diisi. Jalankan /task-plan dulu.');
   if (status === 'staging' && prevStatus !== 'done') die(`Gate: hanya task berstatus done yang bisa ke staging (sekarang: ${prevStatus}).`);
-  if (status === 'shipped' && prevStatus !== 'staging') die(`Gate: hanya task berstatus staging yang bisa ke shipped (sekarang: ${prevStatus}).`);
+  const isHotfix = String(t.fm.branch || '').startsWith('hotfix/');
+  if (status === 'shipped' && prevStatus !== 'staging' && !(isHotfix && prevStatus === 'done')) {
+    die(`Gate: hanya task berstatus staging (atau hotfix berstatus done) yang bisa ke shipped (sekarang: ${prevStatus}).`);
+  }
   if (status === 'done' && !flags.force) {
     const res = runCheck(t);
     if (!res.ok) { printCheck(t, res); die('Gate: Definition of Done belum terpenuhi.'); }
@@ -212,11 +303,28 @@ function cmdShow({ pos }) {
   console.log(`  next: ${NEXT_CMD[t.fm.status] ?? '-'}`);
 }
 
+// Claim a task. Without a name, uses `git config user.name`. Refuses to steal a claimed task without --force.
+function cmdAssign({ pos, flags }) {
+  const [id, ...nameParts] = pos;
+  const t = findTask(id);
+  const name = nameParts.join(' ').trim() || git('config', 'user.name').stdout?.trim();
+  if (!name) die('Nama wajib: node tools/task.mjs assign T-001 "<nama>" (atau set git config user.name)');
+  const current = t.fm.assignee && t.fm.assignee !== '-' ? t.fm.assignee : '';
+  if (current && current !== name && !flags.force) die(`${t.fm.id} sudah diambil oleh ${current}. Koordinasi dulu, atau pakai --force.`);
+  let text = setFm(t.text, 'assignee', name);
+  text = setFm(text, 'updated', today());
+  fs.writeFileSync(t.file, text);
+  appendLog(t.fm.id, t.fm.status, `assigned: ${current || '-'} → ${name}`);
+  writeBoard();
+  console.log(`✔ ${t.fm.id} → @${name}`);
+  autoCommit(t.fm.id, `assign to ${name}`, flags);
+}
+
 function cmdList({ pos }) {
   const filter = pos[0];
   const tasks = taskFiles(false).map(parse).filter((t) => !filter || t.fm.status === filter);
   if (!tasks.length) return console.log('(tidak ada task)');
-  for (const t of tasks) console.log(`${t.fm.id} [${t.fm.status}] ${t.fm.priority}/${t.fm.size} ${t.fm.title}`);
+  for (const t of tasks) console.log(`${t.fm.id} [${t.fm.status}] ${t.fm.priority}/${t.fm.size} @${t.fm.assignee || '-'} ${t.fm.title}`);
 }
 
 function writeBoard() {
@@ -226,14 +334,20 @@ function writeBoard() {
     '# Task Board', '',
     '> GENERATED oleh `node tools/task.mjs` — jangan edit manual.', '',
     `Updated: ${now()} · Aktif: ${active.length} · Archived: ${archived}`, '',
+    ...(() => {
+      const open = readFindings().filter(isOpen);
+      if (!open.length) return [];
+      const high = open.filter((f) => f.severity === 'high').length;
+      return [`**Temuan terbuka: ${open.length}**${high ? ` (⚠ high: ${high})` : ''} → [FINDINGS.md](FINDINGS.md), tinjau dengan \`/findings\``, ''];
+    })(),
     '| Status | Jumlah | Next command |', '|---|---|---|',
     ...STATUSES.map((s) => `| ${s} | ${active.filter((t) => t.fm.status === s).length} | ${NEXT_CMD[s]} |`), '',
   ];
   for (const s of STATUSES) {
     const group = active.filter((t) => t.fm.status === s);
     if (!group.length) continue;
-    lines.push(`## ${s}`, '', '| ID | Title | Type | Priority | Size | Feature | Updated |', '|---|---|---|---|---|---|---|');
-    for (const t of group) lines.push(`| [${t.fm.id}](${path.basename(t.file)}) | ${t.fm.title} | ${t.fm.type} | ${t.fm.priority} | ${t.fm.size} | ${t.fm.feature} | ${t.fm.updated} |`);
+    lines.push(`## ${s}`, '', '| ID | Title | Type | Priority | Size | Feature | Assignee | Updated |', '|---|---|---|---|---|---|---|---|');
+    for (const t of group) lines.push(`| [${t.fm.id}](${path.basename(t.file)}) | ${t.fm.title} | ${t.fm.type} | ${t.fm.priority} | ${t.fm.size} | ${t.fm.feature} | ${t.fm.assignee || '-'} | ${t.fm.updated} |`);
     lines.push('');
   }
   fs.writeFileSync(BOARD, lines.join('\n'));
@@ -261,17 +375,24 @@ function cmdLog({ pos }) {
 
 const HELP = `Task CLI
   new "<title>" [--type feature|bug|chore] [--feature <slug>] [--priority P1|P2|P3] [--size S|M|L] [--request "<text>"]
+                [--assignee "<nama>"] [--hotfix]   (--hotfix: bug P1, branch hotfix/<ID>-<slug> dari main)
   status <ID> <status> ["note"]     status: ${STATUSES.join(' | ')}
   check <ID>                        Definition of Done gate (exit 1 jika gagal)
   show <ID>                         ringkas: path, frontmatter, section terisi, next
   list [status]                     daftar task aktif
   board                             regenerate tasks/BOARD.md
+  assign <ID> ["<nama>"] [--force]  ambil task (default: git user.name); tolak jika sudah diambil orang lain
   log "<msg>"                       catatan bebas ke tasks/LOG.md
+  finding "<ringkasan>" [--type ${F_TYPES.join('|')}] [--severity ${F_SEV.join('|')}] [--from T-xxx] [--where path:line]
+                                    catat temuan di luar scope ke tasks/FINDINGS.md (jangan langsung diperbaiki)
+  findings [--all]                  daftar temuan terbuka, urut severity
+  promote <F-id> [--size S|M|L]     jadikan temuan sebagai task draft baru
+  dismiss <F-id> "<alasan>"         tutup temuan yang tidak akan dikerjakan
   archive <ID>                      pindahkan task shipped ke tasks/archive/
 Setiap new/status/archive otomatis commit folder tasks/ (chore(<ID>): ...). Lewati dengan --no-commit.`;
 
 const [cmd, ...rest] = process.argv.slice(2);
 const args = parseArgs(rest);
-const COMMANDS = { new: cmdNew, status: cmdStatus, check: cmdCheck, show: cmdShow, list: cmdList, board: () => { writeBoard(); console.log(`✔ ${rel(BOARD)} diperbarui`); }, archive: cmdArchive, log: cmdLog };
+const COMMANDS = { new: cmdNew, status: cmdStatus, check: cmdCheck, show: cmdShow, list: cmdList, board: () => { writeBoard(); console.log(`✔ ${rel(BOARD)} diperbarui`); }, archive: cmdArchive, log: cmdLog, assign: cmdAssign, finding: cmdFinding, findings: cmdFindings, promote: cmdPromote, dismiss: cmdDismiss };
 if (!cmd || cmd === 'help' || !COMMANDS[cmd]) { console.log(HELP); process.exit(cmd && cmd !== 'help' ? 1 : 0); }
 COMMANDS[cmd](args);

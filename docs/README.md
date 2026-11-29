@@ -3,6 +3,7 @@
 | Bagian | Isi | Ditulis oleh |
 |---|---|---|
 | [guide/](guide/) | Panduan user: quick start, workflow, deploy, secrets, tips | framework |
+| [../CONTRIBUTING.md](../CONTRIBUTING.md) | Kontribusi tim: peran, branch & fitur, commit, PR & merge, review, hotfix | framework |
 | [product/overview.md](product/overview.md) | Visi produk, user/role, fitur inti | `/init-project`, user |
 | [product/business-process.md](product/business-process.md) | Proses bisnis global (antar fitur) | `/task-detail` |
 | [features/](features/) | 1 file per fitur: proses bisnis, aturan, UI/API, data | `/task-detail`, `/task-implement` |
