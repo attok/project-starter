@@ -3,7 +3,7 @@
 // env examples, CI/deploy files, and architecture doc. No dependencies.
 //
 // Interactive:      node tools/init.mjs
-// Non-interactive:  node tools/init.mjs --yes --name my-app --stack nextjs|react-express|laravel \
+// Non-interactive:  node tools/init.mjs --yes --name my-app --stack nextjs|nuxt|sveltekit|react-express|laravel \
 //                     --db none|postgres|mysql --deploy docker-vps|paas [--remote <git-url>] [--skip-install] [--keep-stacks]
 // Git is mandatory: init fails without git + git identity, always commits and creates `develop`.
 import fs from 'node:fs';
@@ -33,6 +33,19 @@ const STACKS = {
       { name: 'web', path: 'src/web', port: 5173, containerPort: 80, kind: 'node' },
       { name: 'api', path: 'src/api', port: 4000, containerPort: 4000, kind: 'node' },
     ],
+  },
+  nuxt: {
+    label: 'Nuxt fullstack (Vue, TypeScript, ESLint, Vitest)',
+    needs: ['node', 'npm'],
+    e2eBase: 'http://localhost:3000',
+    apps: [{ name: 'web', path: 'src', port: 3000, containerPort: 3000, kind: 'node' }],
+  },
+  sveltekit: {
+    label: 'SvelteKit fullstack (Svelte 5, TypeScript, ESLint, Vitest)',
+    needs: ['node', 'npm'],
+    e2eBase: 'http://localhost:5173',
+    // dev server on 5173, production (adapter-node) on 3000
+    apps: [{ name: 'web', path: 'src', port: 5173, hostPort: 3000, containerPort: 3000, kind: 'node' }],
   },
   laravel: {
     label: 'Laravel (PHP, Pest/PHPUnit, Pint)',
@@ -159,8 +172,15 @@ function addPrisma(appPath) {
     // Pinned to Prisma 7: Prisma 8 replaced `init --datasource-provider` and dropped MySQL from `orm init`.
     // MariaDB uses Prisma's mysql provider.
     run('npm install @prisma/client@^7', appPath);
-    run('npm install -D prisma@^7', appPath);
+    run('npm install -D prisma@^7 dotenv', appPath); // the generated prisma config imports dotenv/config
+    if (stack === 'sveltekit') run('npx svelte-kit sync', appPath); // npm install removes node_modules/$app; prisma reads tsconfig
     run(`npx prisma init --datasource-provider ${D.prisma}`, appPath);
+    // Type-aware ESLint (SvelteKit) only parses files listed in tsconfig "include"
+    const tsc = `${appPath}/tsconfig.json`;
+    const pcfg = ['prisma.config.ts', 'prisma7.config.ts'].filter((f) => exists(`${appPath}/${f}`));
+    if (stack === 'sveltekit' && exists(tsc) && pcfg.length) {
+      try { editJson(tsc, (j) => { j.include = [...new Set([...(j.include || []), ...pcfg])]; }); } catch { console.warn(`⚠ Tambahkan ${pcfg.join(', ')} ke "include" di ${tsc}`); }
+    }
   }
   appendEnv(appPath, `\n# Database (Prisma)${db === 'supabase' ? ' — Supabase: Project Settings → Database → Connection string (Session pooler)' : ''}\nDATABASE_URL="${D.url}"\n`);
 }
@@ -207,6 +227,28 @@ if (stack === 'react-express') {
   addSupabaseClient('src/api', '', { browser: false });
 }
 
+if (stack === 'nuxt') {
+  run(`npx --yes nuxi@latest init src --template minimal --packageManager=npm --no-gitInit --force -M @nuxt/eslint${skipInstall ? ' --no-install' : ''}`);
+  overlay('base');
+  editJson('src/package.json', (p) => { p.name = name; p.scripts.lint = 'eslint .'; p.scripts.test = 'vitest run'; });
+  if (!skipInstall) run('npm install -D vitest', 'src');
+  addPrisma('src');
+  addSupabaseClient('src', 'NUXT_PUBLIC_');
+}
+
+if (stack === 'sveltekit') {
+  // adapter-node for servers (docker-vps, vps-ssh); adapter-auto picks Vercel/Netlify/Cloudflare on PaaS
+  const adapter = deploy === 'paas' ? 'auto' : 'node';
+  run(`npx --yes sv@latest create src --template minimal --types ts --add eslint vitest="usages:unit" sveltekit-adapter="adapter:${adapter}" ${skipInstall ? '--no-install --package-manager npm' : '--install npm'} --no-dir-check`);
+  overlay('base');
+  // `svelte-kit sync` generates node_modules/$app (tsconfig + types). Every `npm install <pkg>` deletes it,
+  // so lint syncs first, and init syncs again after the last install.
+  editJson('src/package.json', (p) => { p.name = name; p.scripts.lint = 'svelte-kit sync && eslint .'; });
+  addPrisma('src');
+  addSupabaseClient('src', 'PUBLIC_');
+  if (!skipInstall) run('npx svelte-kit sync', 'src');
+}
+
 if (stack === 'laravel') {
   run(`composer create-project laravel/laravel src --no-interaction${skipInstall ? ' --no-install --no-scripts' : ''}`);
   overlay('base');
@@ -241,6 +283,8 @@ const mcpServers = {
   playwright: npxServer('@playwright/mcp@latest'),
 };
 if (stack === 'nextjs') mcpServers['next-devtools'] = npxServer('next-devtools-mcp@latest');
+if (stack === 'nuxt') mcpServers.nuxt = { type: 'http', url: 'https://nuxt.com/mcp' }; // official Nuxt docs MCP
+if (stack === 'sveltekit') mcpServers.svelte = npxServer('@sveltejs/mcp'); // official Svelte docs + autofixer MCP
 if (stack === 'laravel') mcpServers['laravel-boost'] = { command: 'php', args: ['src/artisan', 'boost:mcp'] };
 // Supabase MCP: read-only by default (schema, logs, docs). Remove ?read_only=true to allow writes.
 if (db === 'supabase') mcpServers.supabase = { type: 'http', url: 'https://mcp.supabase.com/mcp?read_only=true' };
@@ -251,7 +295,7 @@ ok(`.mcp.json: ${Object.keys(mcpServers).join(', ')}`);
 let rootEnv = read('.env.example').replace(/^APP_NAME=.*$/m, `APP_NAME=${name}`);
 if (db === 'mysql' || db === 'mariadb') rootEnv += 'DB_ROOT_PASSWORD=CHANGE_ME\n';
 if (!hasDbContainer) rootEnv = rootEnv.replace(/^# Database[\s\S]*?DB_PASSWORD=CHANGE_ME\n/m, ''); // managed DB or none: no compose db
-if (deploy === 'docker-vps') rootEnv += `\n# Docker image (diisi otomatis oleh GitHub Actions saat deploy)\nIMAGE_PREFIX=local\nIMAGE_TAG=latest\nWEB_PORT=${stack === 'react-express' ? 80 : S.apps[0].port}\n`;
+if (deploy === 'docker-vps') rootEnv += `\n# Docker image (diisi otomatis oleh GitHub Actions saat deploy)\nIMAGE_PREFIX=local\nIMAGE_TAG=latest\nWEB_PORT=${stack === 'react-express' ? 80 : S.apps[0].hostPort ?? S.apps[0].port}\n`;
 write('.env.example', rootEnv);
 for (const p of ['.', ...S.apps.map((a) => a.path)]) {
   const ex = path.join(p, '.env.example'), env = path.join(p, '.env');
@@ -390,7 +434,7 @@ if (deploy === 'docker-vps') {
     restart: unless-stopped
     env_file: .env${isPublic ? `
     ports:
-      - '\${WEB_PORT:-${stack === 'react-express' ? 80 : app.port}}:${app.containerPort}'` : ''}${deps}
+      - '\${WEB_PORT:-${stack === 'react-express' ? 80 : app.hostPort ?? app.port}}:${app.containerPort}'` : ''}${deps}
 `;
   }).join('');
   write('docker-compose.yml', `# Satu file untuk local, staging, production. Perbedaan environment ada di .env server.
@@ -467,14 +511,17 @@ if (deploy === 'vps-ssh') {
   const health = (port, p) => `for i in 1 2 3 4 5 6 7 8 9 10; do curl -fsS http://127.0.0.1:${port}${p} >/dev/null && break; sleep 3; done
 curl -fsS http://127.0.0.1:${port}${p} >/dev/null || { echo "✖ health check gagal :${port}${p}"; exit 1; }
 `;
-  const steps = {
-    nextjs: `cd src
+  const singleNodeApp = `cd src
 npm ci
 ${prisma('src')}npm run build
 cd ..
 pm2 startOrReload deploy/ecosystem.config.cjs --update-env
 pm2 save
-${health(3000, '/api/health')}`,
+${health(3000, '/api/health')}`;
+  const steps = {
+    nextjs: singleNodeApp,
+    nuxt: singleNodeApp,
+    sveltekit: singleNodeApp,
     'react-express': `(cd src/api && npm ci && ${prisma('src/api').trim() ? 'npx prisma migrate deploy && ' : ''}npm run build)
 (cd src/web && npm ci && npm run build)   # nginx serves src/web/dist
 pm2 startOrReload deploy/ecosystem.config.cjs --update-env
@@ -503,27 +550,35 @@ echo "✔ deployed $DEPLOY_ENV @ $(git rev-parse --short HEAD)"
   try { fs.chmodSync(path.join(ROOT, 'deploy', 'deploy.sh'), 0o755); } catch { /* windows */ }
 
   if (stack !== 'laravel') {
-    const proc = stack === 'nextjs'
-      ? `{ name: \`${name}-web-\${env}\`, cwd: 'src', script: 'node_modules/next/dist/bin/next', args: 'start -p 3000' }`
-      : `{ name: \`${name}-api-\${env}\`, cwd: 'src/api', script: 'dist/server.js' }`;
+    // Nitro (Nuxt) & adapter-node (SvelteKit) don't load .env in production: Node loads it (--env-file-if-exists).
+    const loadEnv = `node_args: '--env-file-if-exists=.env', `;
+    const proc = {
+      nextjs: `name: \`${name}-web-\${env}\`, cwd: 'src', script: 'node_modules/next/dist/bin/next', args: 'start -p 3000', env: { NODE_ENV: 'production' }`,
+      nuxt: `name: \`${name}-web-\${env}\`, cwd: 'src', script: '.output/server/index.mjs', ${loadEnv}env: { NODE_ENV: 'production', PORT: 3000 }`,
+      sveltekit: `name: \`${name}-web-\${env}\`, cwd: 'src', script: 'build/index.js', ${loadEnv}env: { NODE_ENV: 'production', PORT: 3000 }`,
+      'react-express': `name: \`${name}-api-\${env}\`, cwd: 'src/api', script: 'dist/server.js', env: { NODE_ENV: 'production' }`,
+    }[stack];
     write('deploy/ecosystem.config.cjs', `// PM2 process file. Satu server = satu environment (disarankan).
 // Staging & production di server yang sama? Ubah port per environment.
 const env = process.env.DEPLOY_ENV || 'production';
 module.exports = {
   apps: [
-    { ...${proc}, env: { NODE_ENV: 'production' }, max_memory_restart: '512M' },
+    { ${proc}, max_memory_restart: '512M' },
   ],
 };
 `);
   }
 
-  const nginx = {
-    nextjs: `  location / {
+  const proxy3000 = `  location / {
     proxy_pass http://127.0.0.1:3000;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
-  }`,
+  }`;
+  const nginx = {
+    nextjs: proxy3000,
+    nuxt: proxy3000,
+    sveltekit: proxy3000,
     'react-express': `  root /var/www/${name}/src/web/dist;
   index index.html;
   location /api/ {

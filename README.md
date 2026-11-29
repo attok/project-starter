@@ -27,7 +27,7 @@ flowchart LR
 | **Progress per tahapan** | Goal utama → fase (MVP, Beta, …) → fitur → task, dengan persentase progress project/fase/fitur, timeline, dan riwayat |
 | **Dokumentasi built-in** | Dokumen fitur & proses bisnis (mermaid), test case, laporan test, keputusan teknis, CHANGELOG |
 | **Test & review** | Unit + e2e (Playwright) + code review otomatis di setiap task, checklist acceptance & rilis |
-| **Pilih stack saat init** | Next.js · React + Express · Laravel, dengan 5 pilihan database dan 3 pilihan deploy |
+| **Pilih stack saat init** | Next.js · Nuxt · SvelteKit · React + Express · Laravel, dengan 5 pilihan database dan 3 pilihan deploy |
 | **Deploy staging & production** | Docker + VPS, VPS Ubuntu via SSH, atau PaaS, otomatis lewat GitHub Actions |
 | **Git wajib & siap tim** | Branch per task, hooks penjaga, assignee, mode PR + review, aturan lengkap di [CONTRIBUTING.md](CONTRIBUTING.md) |
 | **Secret aman** | Credential hanya di `.env`. Agent diblokir membaca `.env`, hook & CI (gitleaks) memindai secret |
@@ -113,7 +113,7 @@ Temuan **high** langsung dilaporkan. Lewat `/findings` kamu memilih mana yang di
 ## Pilihan saat init
 | Pilihan | Opsi |
 |---|---|
-| **Stack** | `nextjs` Next.js fullstack (TS, Tailwind, Vitest) · `react-express` React (Vite) + Express API (TS, Vitest) · `laravel` Laravel (Pest/PHPUnit, Pint) |
+| **Stack** | `nextjs` Next.js fullstack (React, TS, Tailwind, Vitest) · `nuxt` Nuxt fullstack (Vue, TS, ESLint, Vitest) · `sveltekit` SvelteKit fullstack (Svelte 5, TS, ESLint, Vitest) · `react-express` React (Vite) + Express API (TS, Vitest) · `laravel` Laravel (Pest/PHPUnit, Pint) |
 | **Database** | `none` · `postgres` · `supabase` (managed Postgres + Auth/Storage) · `mysql` · `mariadb`. Node stack memakai Prisma 7, Laravel memakai Eloquent |
 | **Deploy** | `docker-vps` Docker Compose + GHCR + VPS · `vps-ssh` VPS Ubuntu via SSH (PM2/php-fpm, tanpa Docker) · `paas` Vercel / Railway / Render |
 
@@ -136,6 +136,8 @@ dan rollback: [docs/guide/03-deploy.md](docs/guide/03-deploy.md)
 | `context7` | semua | Dokumentasi library terbaru, agent tidak menebak API |
 | `playwright` | semua | Agent membuka browser untuk cek UI & skenario AC |
 | `next-devtools` | Next.js | Error build/runtime, route, docs Next.js |
+| `nuxt` | Nuxt | Dokumentasi & panduan resmi Nuxt |
+| `svelte` | SvelteKit | Dokumentasi Svelte/SvelteKit + autofixer kode Svelte |
 | `laravel-boost` | Laravel | Artisan, skema DB, log, docs sesuai versi |
 | `supabase` | DB Supabase | Skema, log, docs (default read-only) |
 

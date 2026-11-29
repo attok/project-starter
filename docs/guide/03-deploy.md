@@ -66,6 +66,8 @@ Jika ada migrasi database, pulihkan dari backup yang dibuat sebelum rilis.
 | Stack | Rekomendasi |
 |---|---|
 | Next.js | **Vercel**: Root Directory `src` |
+| Nuxt | **Vercel** / Netlify / Cloudflare (preset otomatis), Root Directory `src` |
+| SvelteKit | **Vercel** / Netlify / Cloudflare (`adapter-auto`), Root Directory `src` |
 | React + Express | **Vercel** untuk `src/web`, **Railway/Render** untuk `src/api` |
 | Laravel | **Railway** / **Render** / Laravel Cloud, Root Directory `src` |
 
@@ -95,6 +97,8 @@ Gunakan fitur *Instant Rollback / Redeploy previous* di dashboard platform, lalu
    | Stack | Proses |
    |---|---|
    | Next.js | PM2 (`deploy/ecosystem.config.cjs`) `next start` di port 3000, Nginx reverse proxy |
+   | Nuxt | PM2 menjalankan `.output/server/index.mjs` (port 3000, `.env` dimuat Node), Nginx reverse proxy |
+   | SvelteKit | PM2 menjalankan `build/index.js` (adapter-node, port 3000, `.env` dimuat Node), Nginx reverse proxy |
    | React + Express | PM2 untuk API port 4000; Nginx menyajikan `src/web/dist` + proxy `/api` |
    | Laravel | php-fpm + Nginx (`src/public`), `migrate --force`, `optimize`, reload php-fpm |
 

@@ -44,6 +44,8 @@
    | context7 | semua | dokumentasi library terbaru, agent tidak menebak API |
    | playwright | semua | agent bisa membuka browser untuk cek UI & skenario AC |
    | next-devtools | Next.js | error build/runtime, route, docs Next.js |
+   | nuxt | Nuxt | dokumentasi resmi Nuxt |
+   | svelte | SvelteKit | dokumentasi Svelte/SvelteKit + autofixer |
    | laravel-boost | Laravel | artisan, skema DB, log, docs Laravel sesuai versi |
    | supabase | DB Supabase | skema, log, docs Supabase (read-only, login OAuth saat pertama dipakai) |
 

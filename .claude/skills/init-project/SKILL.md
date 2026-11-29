@@ -11,7 +11,9 @@ disable-model-invocation: true
 2. Git is mandatory. Check `git --version`, `git config user.name`, `git config user.email`. Missing → tell the user
    the exact command to fix it and stop.
    Ask in ONE AskUserQuestion call (4 questions):
-   - **Stack**: `nextjs` (Next.js fullstack + TS + Tailwind) | `react-express` (React Vite + Express API, TS) | `laravel` (Laravel)
+   - **Stack**: `nextjs` (Next.js fullstack, React) | `nuxt` (Nuxt fullstack, Vue) | `sveltekit` (SvelteKit fullstack, Svelte 5)
+     | `laravel` (Laravel, PHP) | `react-express` (React Vite + Express API, separate apps).
+     AskUserQuestion allows 4 options: offer nextjs, nuxt, sveltekit, laravel; mention react-express in the question text (via Other).
    - **Database**: `none` | `postgres` | `supabase` (managed Postgres + Auth/Storage) | `mysql` | `mariadb`
      (AskUserQuestion allows 4 options: offer postgres, supabase, mysql, mariadb; "none" via Other)
    - **Deploy**: `docker-vps` (Docker Compose + GHCR + VPS) | `vps-ssh` (Ubuntu VPS, SSH from GitHub Actions,

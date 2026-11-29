@@ -138,6 +138,8 @@ branches. Merging and shipping happen only through `/deploy`. Specs and plans li
 | `context7` | You need a library/framework API (version-specific) in /task-plan or /task-implement | Guessing from memory, or reading `node_modules`/`vendor` |
 | `playwright` | /task-test exploratory checks and /task-accept pre-checks of UI AC (screenshot, console errors) | Asking the user to check things you can verify yourself |
 | `next-devtools` (Next.js) | Build/runtime errors, routes, Next.js docs | Scanning `.next/` or logs by hand |
+| `nuxt` (Nuxt) | Nuxt docs & guides (version-specific) | Guessing Nuxt APIs / auto-imports |
+| `svelte` (SvelteKit) | Svelte 5 / SvelteKit docs, autofixer for `.svelte` code | Writing Svelte 4 syntax from memory |
 | `laravel-boost` (Laravel) | DB schema, artisan commands, logs, last error, version-specific Laravel docs | Reading migrations one by one, `tinker` guesswork |
 | `supabase` (DB supabase) | Tables, RLS policies, logs, Supabase docs (read-only) | Guessing schema; never use it to change production data |
 
