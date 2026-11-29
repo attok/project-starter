@@ -10,6 +10,7 @@ ide → /task-new → /task-detail → /task-plan → /task-implement → /task-
 
 ## Fitur utama
 - **Task management**: setiap task punya satu file berisi request, detail, plan, log implementasi, hasil test, acceptance, dan ship. Board, log progres, dan roadmap diperbarui otomatis.
+- **Progress per tahapan**: goal utama → fase (MVP, Beta, …) → fitur → task. Persentase progress project, fase, dan fitur dihitung otomatis dari status task, lengkap dengan timeline & riwayat (`/progress`, `tasks/ROADMAP.md`).
 - **Gate yang jelas**: tidak ada coding sebelum plan disetujui. Tidak ada `done` sebelum Definition of Done lulus. Tidak ada deploy sebelum `done`.
 - **Dokumentasi built-in**: dokumen fitur & proses bisnis (diagram mermaid), dokumen test case, laporan test, CHANGELOG.
 - **Pilih stack saat init**: Next.js fullstack, React (Vite) + Express, atau Laravel. Database: none / PostgreSQL / Supabase / MySQL / MariaDB.
@@ -76,6 +77,7 @@ Plugin & MCP adalah **teknik di dalam alur**: alur, gate, dan lokasi file tetap 
 | `/task-test` | Test lengkap + code review + dokumen & laporan test |
 | `/task-accept` | Acceptance test bersama user |
 | `/deploy` | Deploy ke staging / production |
+| `/progress` | Goal utama, tahapan & fitur, sambungkan task ke fase, progress %, timeline & riwayat |
 | `/status` | Ringkasan project & saran langkah berikutnya |
 | `/findings` | Tinjau temuan agent (bug, security, tech debt, ide): jadikan task atau tutup |
 
@@ -86,7 +88,7 @@ CLAUDE.md            aturan agent          project.config.json  stack & perintah
 src/                 kode aplikasi
 docs/guide/          panduan user          docs/features/       dokumen fitur & proses bisnis
 docs/product/        visi & proses bisnis  docs/tech/           arsitektur & keputusan teknis
-tasks/               task, BOARD, ROADMAP, LOG
+tasks/               task, BOARD, ROADMAP (progress), roadmap.json, LOG, FINDINGS
 tests/               test case, laporan, checklist, e2e (Playwright)
 tools/               init.mjs (wizard), task.mjs (task CLI)
 .githooks/           pre-commit, commit-msg (aktif via npm run git:setup)
@@ -97,6 +99,7 @@ tools/               init.mjs (wizard), task.mjs (task CLI)
 node tools/task.mjs list              daftar task aktif
 node tools/task.mjs show T-001        status & bagian task yang sudah terisi
 node tools/task.mjs check T-001       cek Definition of Done
+node tools/task.mjs progress          progress project per fase & fitur
 node tools/task.mjs findings          temuan terbuka dari agent
 node tools/task.mjs help              semua perintah
 ```

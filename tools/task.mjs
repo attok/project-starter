@@ -125,6 +125,7 @@ function cmdNew({ pos, flags }) {
     ID: id, TITLE: title, TYPE: type, PRIORITY: flags.priority || 'P2', SIZE: flags.size || 'M',
     FEATURE: feature, BRANCH: `${flags.hotfix ? 'hotfix' : BRANCH_PREFIX[type]}/${id}-${slug}`, DATE: today(),
     ASSIGNEE: flags.assignee && flags.assignee !== true ? String(flags.assignee) : '-',
+    PHASE: flags.phase && flags.phase !== true ? findPhase(readRoadmap(), flags.phase).id : '-',
   };
   let text = fs.readFileSync(TEMPLATE, 'utf8').replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? `{{${k}}}`);
   if (flags.request) text = text.replace(/(## 1\. Request\n(?:<!--.*-->\n)?)_pending_/, `$1${flags.request}`);
@@ -350,7 +351,194 @@ function writeBoard() {
     for (const t of group) lines.push(`| [${t.fm.id}](${path.basename(t.file)}) | ${t.fm.title} | ${t.fm.type} | ${t.fm.priority} | ${t.fm.size} | ${t.fm.feature} | ${t.fm.assignee || '-'} | ${t.fm.updated} |`);
     lines.push('');
   }
+  const prog = computeProgress();
+  if (prog.phases.length) lines.splice(6, 0, `**Progress project: ${bar(prog.overall)}** → [ROADMAP.md](ROADMAP.md)`, '');
   fs.writeFileSync(BOARD, lines.join('\n'));
+  writeRoadmap(prog);
+}
+
+// ---------- roadmap: goal → phases → features → tasks (tasks/roadmap.json → generated tasks/ROADMAP.md) ----------
+const ROADMAP_JSON = path.join(TASKS, 'roadmap.json');
+const ROADMAP_MD = path.join(TASKS, 'ROADMAP.md');
+// How far along a task is, per status. blocked counts as in-progress.
+const STATUS_PCT = { draft: 0, detailed: 10, planned: 20, 'in-progress': 40, blocked: 40, testing: 60, review: 75, done: 90, staging: 95, shipped: 100 };
+const SIZE_WEIGHT = { S: 1, M: 2, L: 3 };
+
+function readRoadmap() {
+  if (!fs.existsSync(ROADMAP_JSON)) return { goal: '', phases: [] };
+  return JSON.parse(fs.readFileSync(ROADMAP_JSON, 'utf8'));
+}
+function saveRoadmap(r) { fs.writeFileSync(ROADMAP_JSON, JSON.stringify(r, null, 2) + '\n'); }
+function findPhase(r, id) {
+  const norm = String(id || '').toUpperCase().replace(/^PH-?/, '');
+  const p = r.phases.find((x) => x.id === `PH-${norm}`);
+  if (!p) die(`Fase ${id} tidak ditemukan. Lihat: node tools/task.mjs phase list`);
+  return p;
+}
+// "auth:Login & register, invoice" → [{slug:'auth', name:'Login & register'}, {slug:'invoice', name:'invoice'}]
+const parseFeatures = (s) => (s && s !== true ? String(s).split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
+  const [a, ...b] = x.split(':');
+  return b.length ? { slug: slugify(a), name: b.join(':').trim() } : { slug: slugify(a), name: a.trim() };
+}) : []);
+const bar = (pct, w = 10) => `${'█'.repeat(Math.round((pct / 100) * w))}${'░'.repeat(w - Math.round((pct / 100) * w))} ${pct}%`;
+
+// Status dates per task from LOG.md (first time each status was reached).
+function taskHistory() {
+  const hist = {};
+  const events = [];
+  if (!fs.existsSync(LOG)) return { hist, events };
+  for (const line of fs.readFileSync(LOG, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^- (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) \| (T-\d+) \| ([\w-]+) \| (.*)$/);
+    if (!m) continue;
+    const [, date, time, id, status, note] = m;
+    (hist[id] ??= {});
+    hist[id][status] ??= date;
+    if (status === 'shipped') hist[id].version = (note.match(/v\d+\.\d+\.\d+/) || [])[0] || hist[id].version;
+    events.push({ date, time, id, status, note });
+  }
+  return { hist, events };
+}
+
+function computeProgress() {
+  const r = readRoadmap();
+  const tasks = taskFiles(true).map(parse);
+  const { hist, events } = taskHistory();
+  const score = (list) => {
+    const w = list.reduce((s, t) => s + (SIZE_WEIGHT[t.fm.size] || 2), 0);
+    return w ? Math.round(list.reduce((s, t) => s + (SIZE_WEIGHT[t.fm.size] || 2) * (STATUS_PCT[t.fm.status] ?? 0), 0) / w) : 0;
+  };
+  const phases = r.phases.map((p) => {
+    const pt = tasks.filter((t) => t.fm.phase === p.id).sort((a, b) => a.fm.id.localeCompare(b.fm.id));
+    const features = [...p.features, ...[...new Set(pt.map((t) => t.fm.feature))].filter((s) => !p.features.some((f) => f.slug === s)).map((s) => ({ slug: s, name: s, extra: true }))]
+      .map((f) => { const ft = pt.filter((t) => t.fm.feature === f.slug); return { ...f, tasks: ft, pct: score(ft) }; });
+    const pct = score(pt);
+    const started = pt.map((t) => hist[t.fm.id]?.['in-progress']).filter(Boolean).sort()[0];
+    const finished = pt.length && pct === 100 ? pt.map((t) => hist[t.fm.id]?.shipped).filter(Boolean).sort().at(-1) : undefined;
+    let state = !pt.length ? 'belum ada task' : pct === 100 ? 'selesai' : started ? 'berjalan' : 'belum mulai';
+    if (p.target && pct < 100 && today() > p.target) state = '⚠ terlambat';
+    const emptyFeatures = features.filter((f) => !f.tasks.length).length;
+    return { ...p, tasks: pt, features, pct, started, finished, state, emptyFeatures };
+  });
+  const linked = tasks.filter((t) => r.phases.some((p) => p.id === t.fm.phase));
+  return { goal: r.goal, phases, overall: score(linked), unlinked: tasks.filter((t) => !linked.includes(t) && t.fm.status !== 'shipped'), hist, events, total: linked.length, shipped: linked.filter((t) => t.fm.status === 'shipped').length };
+}
+
+function writeRoadmap(prog = computeProgress()) {
+  const L = [
+    '# Roadmap & Progress', '',
+    '> GENERATED oleh `node tools/task.mjs` dari `tasks/roadmap.json` + task + `LOG.md`. Jangan edit manual.',
+    '> Ubah lewat `/progress` atau `node tools/task.mjs goal | phase | link`.', '',
+    '## Goal', '', prog.goal || '_Belum diisi. Jalankan `/progress` untuk menentukan goal & tahapan._', '',
+  ];
+  if (!prog.phases.length) { fs.writeFileSync(ROADMAP_MD, L.join('\n')); return; }
+  const active = prog.phases.find((p) => p.pct < 100 && p.tasks.length);
+  L.push('## Ringkasan', '',
+    `**Progress project: ${bar(prog.overall, 20)}** · ${prog.total} task di fase (${prog.shipped} shipped)${active ? ` · fase aktif: ${active.id}` : ''}`, '',
+    '| Fase | Target | Status | Progress | Task | Fitur tanpa task |', '|---|---|---|---|---|---|',
+    ...prog.phases.map((p) => `| [${p.id} — ${p.name}](#${p.id.toLowerCase()}--${slugify(p.name)}) | ${p.target || '-'} | ${p.state} | ${bar(p.pct)} | ${p.tasks.filter((t) => t.fm.status === 'shipped').length}/${p.tasks.length} shipped | ${p.emptyFeatures || '-'} |`), '');
+  for (const p of prog.phases) {
+    L.push(`## ${p.id} — ${p.name}`, '',
+      `- **Tujuan:** ${p.goal || '-'}`,
+      `- **Periode:** dibuat ${p.created || '-'} · mulai ${p.started || '-'} · target ${p.target || '-'} · selesai ${p.finished || '-'}`,
+      `- **Status:** ${p.state} · **Progress:** ${bar(p.pct)}`, '',
+      '### Fitur', '', '| Fitur | Progress | Task |', '|---|---|---|',
+      ...p.features.map((f) => `| \`${f.slug}\` — ${f.name}${f.extra ? ' _(tidak terdaftar di fase)_' : ''} | ${f.tasks.length ? bar(f.pct) : '—'} | ${f.tasks.length ? f.tasks.map((t) => t.fm.id).join(', ') : '_belum ada task_'} |`), '');
+    if (p.tasks.length) {
+      L.push('### Task & timeline', '', '| Task | Fitur | Size | Status | Dibuat | Mulai | Done | Staging | Shipped |', '|---|---|---|---|---|---|---|---|---|');
+      for (const t of p.tasks) {
+        const h = prog.hist[t.fm.id] || {};
+        const link = t.file.includes(`${path.sep}archive${path.sep}`) ? `archive/${path.basename(t.file)}` : path.basename(t.file);
+        L.push(`| [${t.fm.id}](${link}) ${t.fm.title} | ${t.fm.feature} | ${t.fm.size} | ${t.fm.status} | ${t.fm.created || h.draft || '-'} | ${h['in-progress'] || '-'} | ${h.done || '-'} | ${h.staging || '-'} | ${h.shipped ? `${h.shipped}${h.version ? ` (${h.version})` : ''}` : '-'} |`);
+      }
+      const ids = new Set(p.tasks.map((t) => t.fm.id));
+      const ev = prog.events.filter((e) => ids.has(e.id)).slice(-15).reverse();
+      L.push('', '### Riwayat (15 terakhir)', '', ...ev.map((e) => `- ${e.date} ${e.time} · ${e.id} · **${e.status}** · ${e.note}`), '');
+    }
+  }
+  if (prog.unlinked.length) {
+    L.push('## Task belum masuk fase', '', 'Sambungkan: `node tools/task.mjs link <T-id> <PH-n>`', '',
+      ...prog.unlinked.map((t) => `- ${t.fm.id} [${t.fm.status}] ${t.fm.title} (\`${t.fm.feature}\`)`), '');
+  }
+  L.push('## Cara hitung', '', `Progress task berdasarkan status: ${Object.entries(STATUS_PCT).map(([k, v]) => `${k} ${v}%`).join(' · ')}.`,
+    'Progress fitur/fase/project = rata-rata tertimbang ukuran task (S=1, M=2, L=3). Fitur tanpa task belum dihitung, jadi buat task untuknya agar progress akurat.', '');
+  fs.writeFileSync(ROADMAP_MD, L.join('\n'));
+}
+
+function cmdGoal({ pos, flags }) {
+  const r = readRoadmap();
+  const goal = pos.join(' ').trim();
+  if (!goal) return console.log(r.goal || '(goal belum diisi)');
+  r.goal = goal;
+  saveRoadmap(r);
+  appendLog('-', 'roadmap', `goal: ${goal}`);
+  writeBoard();
+  console.log('✔ goal disimpan');
+  autoCommit('roadmap', 'set project goal', flags);
+}
+
+function cmdPhase({ pos, flags }) {
+  const [sub, ...rest] = pos;
+  const r = readRoadmap();
+  if (sub === 'add') {
+    const name = rest.join(' ').trim();
+    if (!name) die('Nama fase wajib: node tools/task.mjs phase add "MVP" --goal "..." --target 2026-12-31 --features "auth:Login, invoice:Invoice"');
+    if (flags.target && !/^\d{4}-\d{2}-\d{2}$/.test(flags.target)) die('--target format YYYY-MM-DD');
+    const id = `PH-${r.phases.reduce((m, p) => Math.max(m, Number(p.id.slice(3))), 0) + 1}`;
+    r.phases.push({ id, name, goal: flags.goal && flags.goal !== true ? flags.goal : '', target: flags.target || '', created: today(), features: parseFeatures(flags.features) });
+    saveRoadmap(r);
+    appendLog('-', 'roadmap', `phase ${id} added: ${name}`);
+    writeBoard();
+    console.log(`✔ ${id} — ${name}`);
+    return autoCommit('roadmap', `add phase ${id}`, flags);
+  }
+  if (sub === 'edit') {
+    const p = findPhase(r, rest[0]);
+    for (const k of ['name', 'goal', 'target']) if (flags[k] && flags[k] !== true) p[k] = flags[k];
+    if (flags.target && !/^\d{4}-\d{2}-\d{2}$/.test(flags.target)) die('--target format YYYY-MM-DD');
+    for (const f of parseFeatures(flags['add-features'])) if (!p.features.some((x) => x.slug === f.slug)) p.features.push(f);
+    const drop = parseFeatures(flags['remove-features']).map((f) => f.slug);
+    p.features = p.features.filter((f) => !drop.includes(f.slug));
+    saveRoadmap(r);
+    appendLog('-', 'roadmap', `phase ${p.id} edited`);
+    writeBoard();
+    console.log(`✔ ${p.id} diperbarui`);
+    return autoCommit('roadmap', `edit phase ${p.id}`, flags);
+  }
+  if (sub === 'list' || !sub) {
+    const prog = computeProgress();
+    if (!prog.phases.length) return console.log('(belum ada fase) → node tools/task.mjs phase add "<nama>" ...');
+    for (const p of prog.phases) console.log(`${p.id} ${p.name} — ${bar(p.pct)} · ${p.state} · target ${p.target || '-'} · ${p.tasks.length} task · fitur: ${p.features.map((f) => f.slug).join(', ') || '-'}`);
+    return;
+  }
+  die('Subcommand: phase add | edit | list');
+}
+
+function cmdLink({ pos, flags }) {
+  const [tid, phid] = pos;
+  const t = findTask(tid);
+  const r = readRoadmap();
+  const phase = phid === 'none' ? '-' : findPhase(r, phid).id;
+  let text = setFm(t.text, 'phase', phase);
+  text = setFm(text, 'updated', today());
+  fs.writeFileSync(t.file, text);
+  appendLog(t.fm.id, t.fm.status, `phase: ${t.fm.phase || '-'} → ${phase}`);
+  writeBoard();
+  console.log(`✔ ${t.fm.id} → ${phase}`);
+  autoCommit(t.fm.id, `link to ${phase}`, flags);
+}
+
+function cmdProgress({ pos }) {
+  const prog = computeProgress();
+  writeRoadmap(prog);
+  console.log(`Goal: ${prog.goal || '(belum diisi)'}`);
+  if (!prog.phases.length) return console.log('(belum ada fase) → /progress untuk setup');
+  console.log(`Project: ${bar(prog.overall, 20)} · ${prog.shipped}/${prog.total} shipped`);
+  for (const p of prog.phases.filter((x) => !pos[0] || x.id === findPhase(readRoadmap(), pos[0]).id)) {
+    console.log(`\n${p.id} ${p.name} — ${bar(p.pct)} · ${p.state} · target ${p.target || '-'}`);
+    for (const f of p.features) console.log(`  ${f.slug.padEnd(18)} ${f.tasks.length ? bar(f.pct) : '— belum ada task'}${f.tasks.length ? '  ' + f.tasks.map((t) => `${t.fm.id}:${t.fm.status}`).join(' ') : ''}`);
+  }
+  if (prog.unlinked.length) console.log(`\nBelum masuk fase: ${prog.unlinked.map((t) => t.fm.id).join(', ')}`);
+  console.log(`\n→ ${rel(ROADMAP_MD)}`);
 }
 
 function cmdArchive({ pos }) {
@@ -375,7 +563,7 @@ function cmdLog({ pos }) {
 
 const HELP = `Task CLI
   new "<title>" [--type feature|bug|chore] [--feature <slug>] [--priority P1|P2|P3] [--size S|M|L] [--request "<text>"]
-                [--assignee "<nama>"] [--hotfix]   (--hotfix: bug P1, branch hotfix/<ID>-<slug> dari main)
+                [--assignee "<nama>"] [--phase PH-n] [--hotfix]   (--hotfix: bug P1, branch hotfix/<ID>-<slug> dari main)
   status <ID> <status> ["note"]     status: ${STATUSES.join(' | ')}
   check <ID>                        Definition of Done gate (exit 1 jika gagal)
   show <ID>                         ringkas: path, frontmatter, section terisi, next
@@ -389,10 +577,17 @@ const HELP = `Task CLI
   promote <F-id> [--size S|M|L]     jadikan temuan sebagai task draft baru
   dismiss <F-id> "<alasan>"         tutup temuan yang tidak akan dikerjakan
   archive <ID>                      pindahkan task shipped ke tasks/archive/
+Roadmap & progress (tasks/roadmap.json → tasks/ROADMAP.md):
+  goal ["<goal utama sistem>"]      tampilkan / set goal project
+  phase add "<nama>" [--goal "<tujuan>"] [--target YYYY-MM-DD] [--features "slug:Nama, slug2:Nama 2"]
+  phase edit <PH-n> [--name] [--goal] [--target] [--add-features "..."] [--remove-features "slug"]
+  phase list                        fase + progress
+  link <T-id> <PH-n|none>           sambungkan task ke fase
+  progress [PH-n]                   progress project/fase/fitur + regenerate ROADMAP.md
 Setiap new/status/archive otomatis commit folder tasks/ (chore(<ID>): ...). Lewati dengan --no-commit.`;
 
 const [cmd, ...rest] = process.argv.slice(2);
 const args = parseArgs(rest);
-const COMMANDS = { new: cmdNew, status: cmdStatus, check: cmdCheck, show: cmdShow, list: cmdList, board: () => { writeBoard(); console.log(`✔ ${rel(BOARD)} diperbarui`); }, archive: cmdArchive, log: cmdLog, assign: cmdAssign, finding: cmdFinding, findings: cmdFindings, promote: cmdPromote, dismiss: cmdDismiss };
+const COMMANDS = { new: cmdNew, status: cmdStatus, check: cmdCheck, show: cmdShow, list: cmdList, board: () => { writeBoard(); console.log(`✔ ${rel(BOARD)} diperbarui`); }, archive: cmdArchive, log: cmdLog, assign: cmdAssign, finding: cmdFinding, findings: cmdFindings, promote: cmdPromote, dismiss: cmdDismiss, goal: cmdGoal, phase: cmdPhase, link: cmdLink, progress: cmdProgress };
 if (!cmd || cmd === 'help' || !COMMANDS[cmd]) { console.log(HELP); process.exit(cmd && cmd !== 'help' ? 1 : 0); }
 COMMANDS[cmd](args);

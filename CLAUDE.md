@@ -17,7 +17,7 @@ Never paste long file contents into chat — refer to `path:line`.
 | Path | Purpose |
 |---|---|
 | `src/` | application code (single app in `src/`, multi app in `src/web`, `src/api`) |
-| `tasks/` | task files, `BOARD.md` (generated), `ROADMAP.md`, `LOG.md` (append-only) |
+| `tasks/` | task files, `BOARD.md` + `ROADMAP.md` (generated), `roadmap.json` (goal, phases, features — edit via CLI), `LOG.md` (append-only), `FINDINGS.md` |
 | `docs/features/<feature>.md` | feature doc + business process + rules |
 | `docs/product/` | product overview, global business process |
 | `docs/tech/` | architecture, decisions (ADR) |
@@ -54,6 +54,7 @@ node tools/task.mjs status <ID> <status> "<short note>"   # updates frontmatter,
 node tools/task.mjs check <ID>                            # Definition of Done gate
 node tools/task.mjs show <ID>                             # print path + frontmatter
 node tools/task.mjs board | log "<msg>" | archive <ID>
+node tools/task.mjs goal | phase add|edit|list | link <ID> <PH-n> | progress   # roadmap & progress %
 ```
 Never edit `tasks/BOARD.md` or task frontmatter `status` by hand. Every skill ends with a
 `status` call.

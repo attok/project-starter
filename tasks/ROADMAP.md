@@ -1,7 +1,8 @@
-# Roadmap
+# Roadmap & Progress
 
-Milestone → daftar task. Diisi saat `/init-project` dan diperbarui saat task baru dibuat.
+> GENERATED oleh `node tools/task.mjs` dari `tasks/roadmap.json` + task + `LOG.md`. Jangan edit manual.
+> Ubah lewat `/progress` atau `node tools/task.mjs goal | phase | link`.
 
-| Milestone | Target | Tujuan | Tasks | Status |
-|---|---|---|---|---|
-| v0.1 MVP | - | Fitur inti bisa dipakai | - | planned |
+## Goal
+
+_Belum diisi. Jalankan `/progress` untuk menentukan goal & tahapan._

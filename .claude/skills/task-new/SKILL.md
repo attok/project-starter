@@ -20,7 +20,8 @@ Input: `$ARGUMENTS` (free text from the user).
 3. Run:
    `node tools/task.mjs new "<title>" --type <type> --feature <slug> --priority <P> --size <S> --request "<user request, 1–3 sentences>"`
 4. Size L: propose 2–4 smaller tasks (titles only) and ask whether to create them instead.
-5. If the task belongs to a milestone in `tasks/ROADMAP.md`, add the ID to that row.
+5. Phase: run `node tools/task.mjs phase list`. If a phase lists this feature slug, add `--phase <PH-n>` in step 3.
+   Unsure, or no phase fits → ask once (offer the phases + "tanpa fase"). Linking keeps project progress accurate.
 
 ## Rules
 - Preferably run on `develop`; `task.mjs new` auto-commits the new task file. On `main` the commit is blocked:
@@ -29,4 +30,4 @@ Input: `$ARGUMENTS` (free text from the user).
 - Bugs: the request must contain steps to reproduce + expected vs actual. Ask once if missing.
 
 ## Output (≤ 5 lines)
-`✔ T-xxx <title> (type / priority / size, feature)` → next: `/task-detail T-xxx`
+`✔ T-xxx <title> (type / priority / size, feature, phase)` → next: `/task-detail T-xxx`

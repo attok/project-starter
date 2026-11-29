@@ -10,3 +10,5 @@ tasks/FINDINGS.md merge=union
 # BOARD.md is generated: keep ours on merge, then regenerate with `node tools/task.mjs board`
 # (driver registered by `npm run git:setup`)
 tasks/BOARD.md merge=ours
+# Roadmap & Progress files are generated from roadmap.json + tasks + LOG.md
+tasks/ROADMAP.md merge=ours

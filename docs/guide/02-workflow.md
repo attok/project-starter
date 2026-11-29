@@ -64,6 +64,23 @@ flowchart LR
   merge `develop` → `main`, membuat tag, push. Production ter-deploy.
 - **Kamu:** smoke test production. Task jadi **shipped** dan dipindah ke `tasks/archive/`.
 
+## Progress per tahapan: `/progress`
+Struktur: **goal utama → tahapan/fase → fitur → task**.
+1. Sekali di awal (otomatis dalam `/init-project`, atau jalankan `/progress`): agent menanyakan goal utama sistem dan fitur
+   yang akan dibuat, lalu mengusulkan fase (mis. PH-1 MVP, PH-2 Beta, PH-3 Launch) dengan target tanggal. Kamu setujui atau ubah.
+2. Setiap task disambungkan ke fase (`/task-new` menanyakannya, atau `node tools/task.mjs link T-007 PH-2`).
+3. Progress dihitung otomatis dari status task, misalnya `draft` 0%, `in-progress` 40%, `done` 90%, `shipped` 100%,
+   ditimbang ukuran task (S/M/L). Kamu melihat persentase per **fitur**, **fase**, dan **project**.
+4. `tasks/ROADMAP.md` diperbarui setiap kali status task berubah. Isinya ringkasan, progress bar, fitur yang belum
+   punya task, timeline per task (dibuat, mulai, done, staging, shipped + versi), status fase (berjalan / ⚠ terlambat / selesai),
+   dan riwayat kejadian.
+
+| Perintah | Fungsi |
+|---|---|
+| `/progress` | laporan progress + 1 saran; setup bila belum ada goal |
+| `/progress link T-007 PH-2` | sambungkan task ke fase |
+| `node tools/task.mjs progress` | lihat progress di terminal (gratis, tanpa agent) |
+
 ## Temuan (findings): saran dari agent
 Saat bekerja, agent sering menemukan hal di luar task: bug lain, celah keamanan, kode yang perlu dirapikan, ide perbaikan,
 atau dokumentasi yang kurang. Agent **tidak** memperbaikinya diam-diam (agar scope tetap terkendali), tapi:
@@ -123,7 +140,7 @@ gitGraph
 |---|---|
 | Status semua task | `tasks/BOARD.md` (otomatis) |
 | Riwayat progres | `tasks/LOG.md` (otomatis, append-only) |
-| Milestone | `tasks/ROADMAP.md` |
+| Goal, tahapan, fitur, progress %, timeline & riwayat per fase | `tasks/ROADMAP.md` (otomatis dari `tasks/roadmap.json`) |
 | Detail, plan, log implementasi, hasil test, acceptance | file task `tasks/T-xxx-*.md` |
 | Dokumentasi fitur & proses bisnis | `docs/features/<fitur>.md`, `docs/product/business-process.md` |
 | Dokumen & laporan test | `tests/cases/`, `tests/reports/` |

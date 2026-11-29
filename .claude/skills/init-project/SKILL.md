@@ -22,15 +22,12 @@ disable-model-invocation: true
    `node tools/init.mjs --yes --name <name> --stack <stack> --db <db> --deploy <deploy> [--remote <url>]`
    It commits on `main`, enables the git hooks, creates `develop`, and pushes both branches when `--remote` is given.
    On failure: show the last error lines only; prerequisites missing → tell the user what to install, stop.
-4. Product brief — ask in ONE message (free text is fine):
-   1) Aplikasi ini untuk apa / masalah apa yang diselesaikan?
-   2) Siapa penggunanya (role)?
-   3) 3–7 fitur inti untuk versi pertama (MVP)?
-5. Fill `docs/product/overview.md` (Visi, Masalah, Roles, Fitur inti with slugs, Di luar scope).
+4. Product brief + roadmap: follow the **setup** mode of the `/progress` skill (`.claude/skills/progress/SKILL.md`),
+   adding one question: "Siapa penggunanya (role)?". It sets the goal, the phases with features, and draft tasks per
+   feature of the first phase (`--phase PH-1`, P1 for core features).
+5. Fill `docs/product/overview.md` (Visi = goal, Masalah, Roles, Fitur inti with slugs, Di luar scope).
    Add the roles and a top-level flow to `docs/product/business-process.md`.
-6. Roadmap: in `tasks/ROADMAP.md` set milestone `v0.1 MVP`. For each core feature run
-   `node tools/task.mjs new "<feature title>" --type feature --feature <slug> --priority <P1 for core, P2 otherwise> --size M`
-   and list the IDs in the milestone row.
+6. `node tools/task.mjs progress` to confirm the roadmap is generated (`tasks/ROADMAP.md`).
 7. You are on `develop`. Commit the brief docs: `git add -A` + `git commit -m "docs: product brief and roadmap"`
    (task files were already auto-committed by `task.mjs new`). Push only if a remote was given.
 

@@ -66,7 +66,7 @@ Commit langsung ke `main` **ditolak** oleh hook. Di GitHub, aktifkan juga branch
   `feature:` pada task, `docs/features/<slug>.md`, `tests/cases/<slug>.md`, dan file e2e `tests/e2e/<slug>.spec.ts`.
 - **Cek dulu** `docs/features/` sebelum membuat slug baru. Perluasan fitur lama memakai slug lama.
 - Fitur baru dimulai dengan `/task-new` lalu `/task-detail`, yang membuat dokumen fitur + proses bisnis.
-- Fitur besar dipecah menjadi beberapa task (size S/M) dengan slug fitur yang sama, dan dicatat di `tasks/ROADMAP.md`.
+- Fitur besar dipecah menjadi beberapa task (size S/M) dengan slug fitur yang sama, dan disambungkan ke fase lewat `--phase` / `node tools/task.mjs link` (lihat `/progress`).
 - Fitur yang belum siap rilis tapi harus di-merge: sembunyikan dengan feature flag via env
   (`FEATURE_<SLUG>=false` di `.env.example`), jangan menahan branch berminggu-minggu.
 

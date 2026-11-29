@@ -51,14 +51,14 @@
 4. **Isi secret** di file `.env` yang dibuat init (lihat [04-env-secrets.md](04-env-secrets.md)).
 5. **Jalankan aplikasi**: lihat tabel Apps di `docs/tech/architecture.md`, contoh `cd src` lalu `npm run dev`.
 6. **E2E sekali saja**: `npx playwright install chromium`.
-7. **Mulai kerja**: `/status` → ikuti saran, atau `/task-detail T-001` untuk fitur pertama dari roadmap.
+7. **Mulai kerja**: `/status` → ikuti saran, atau `/task-detail T-001` untuk fitur pertama dari roadmap. Cek progress kapan saja dengan `/progress`.
 
 ## Hasil init
 - `src/`: kode aplikasi sesuai stack, plus contoh health check & test-nya
 - `project.config.json`: stack + perintah dev/lint/test/build (dibaca semua skill)
 - `.github/workflows/`: CI (lint, test, build, scan secret) + deploy staging/production (Docker+VPS atau VPS SSH);
   untuk VPS SSH juga `deploy/deploy.sh`, `deploy/ecosystem.config.cjs`, `deploy/nginx.conf.example`
-- `docs/product/overview.md`, `tasks/ROADMAP.md`, task draft untuk setiap fitur inti
+- `docs/product/overview.md`, goal + tahapan + fitur (`tasks/roadmap.json` → `tasks/ROADMAP.md`), task draft untuk fitur fase pertama
 - Git repo dengan branch `main` dan `develop` (kamu bekerja dari `develop`), git hooks aktif,
   dan kedua branch sudah di-push bila remote diisi
 

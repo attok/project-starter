@@ -8,6 +8,7 @@ size: {{SIZE}}
 feature: {{FEATURE}}
 branch: {{BRANCH}}
 assignee: {{ASSIGNEE}}
+phase: {{PHASE}}
 created: {{DATE}}
 updated: {{DATE}}
 ---
