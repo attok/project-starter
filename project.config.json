@@ -1,0 +1,13 @@
+{
+  "initialized": false,
+  "name": "my-app",
+  "stack": null,
+  "db": null,
+  "deploy": null,
+  "apps": [],
+  "e2e": { "command": "npm run e2e", "baseUrl": "http://localhost:3000" },
+  "environments": {
+    "staging": { "branch": "develop", "url": "" },
+    "production": { "branch": "main", "url": "" }
+  }
+}

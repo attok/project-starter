@@ -1,0 +1,11 @@
+{
+  "name": "vibe-starter",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "init": "node tools/init.mjs",
+    "task": "node tools/task.mjs",
+    "board": "node tools/task.mjs board",
+    "e2e": "playwright test --config tests/e2e/playwright.config.ts"
+  }
+}

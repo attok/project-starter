@@ -1,0 +1,33 @@
+# --- secrets (never commit) ---
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+
+# --- dependencies / build ---
+node_modules/
+vendor/
+dist/
+build/
+.next/
+out/
+coverage/
+
+# --- test artifacts ---
+test-results/
+playwright-report/
+blob-report/
+
+# --- os / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# --- claude local ---
+.claude/settings.local.json
