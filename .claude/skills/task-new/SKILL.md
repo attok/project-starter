@@ -23,6 +23,8 @@ Input: `$ARGUMENTS` (free text from the user).
 5. If the task belongs to a milestone in `tasks/ROADMAP.md`, add the ID to that row.
 
 ## Rules
+- Preferably run on `develop`; `task.mjs new` auto-commits the new task file. On `main` the commit is blocked:
+  switch to `develop` first.
 - Do not read source code. Do not plan. Do not write code.
 - Bugs: the request must contain steps to reproduce + expected vs actual. Ask once if missing.
 

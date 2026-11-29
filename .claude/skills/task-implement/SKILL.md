@@ -14,7 +14,8 @@ Input: task ID `$ARGUMENTS`.
    or `testing` / `review` sent back with failures. §3 Plan pending → stop, suggest `/task-plan`.
 2. Status `planned`: write `Approved by user: <YYYY-MM-DD>` in §3, then
    `node tools/task.mjs status $ARGUMENTS in-progress "plan approved"`.
-3. Git: from `develop`, `git switch -c <branch from frontmatter>` (or `git switch <branch>` if it exists).
+3. Git: `git status --porcelain` must be empty (otherwise ask the user what to do with the changes).
+   From `develop`: `git switch -c <branch from frontmatter>`, or `git switch <branch>` if it exists.
 4. Read `project.config.json` for app paths and commands. Execute §3 Steps in order. After each step:
    - tick it `- [x]` in §3
    - add one line to §4 Implementation Log: `- <step>: <what changed> (<files>)`
@@ -26,6 +27,7 @@ Input: task ID `$ARGUMENTS`.
    - new env keys → `.env.example` placeholder + key table in `docs/guide/04-env-secrets.md`
    - `CHANGELOG.md` `[Unreleased]` under Added / Changed / Fixed: `- <summary> (<ID>)`
 7. Commit: `git add -A` then `git commit -m "<feat|fix|chore>(<ID>): <summary>"`. Do not push.
+   Larger tasks: one commit per logical step is fine. Every commit message carries the task ID (hook-enforced).
 8. `node tools/task.mjs status $ARGUMENTS testing "<done>/<total> steps"`
 
 ## Rules

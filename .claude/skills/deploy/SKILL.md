@@ -15,8 +15,10 @@ Read `project.config.json` (`deploy`, `environments`) and `docs/guide/03-deploy.
 2. For each: `node tools/task.mjs check <ID>` must pass. Failing → list why and stop.
 3. Walk `tests/checklists/release.md` section A; ask the user once to confirm the env/secret items.
 4. Confirm with the user: "Merge <IDs> ke develop dan push (deploy staging)?" — wait for yes.
-5. For each task branch: `git switch develop` → `git merge --no-ff <branch>` → resolve trivial conflicts only
-   (non-trivial → stop and ask). Then `git push origin develop`.
+5. `git remote get-url origin` must work. No remote → stop, tell the user to create one (`docs/guide/03-deploy.md`).
+   For each task branch: `git switch develop` → `git merge --no-ff <branch>` → resolve trivial conflicts only
+   (non-trivial → stop and ask). `tasks/LOG.md` merges by union, `tasks/BOARD.md` keeps ours, so after merging run
+   `node tools/task.mjs board` and commit if changed (`chore: regenerate board`). Then `git push origin develop`.
    - Docker+VPS: the `deploy-staging` GitHub Action deploys on push. PaaS: the platform deploys `develop`.
 6. Give the user section B (smoke test) with the staging URL from config (or `E2E_BASE_URL=<url> npm run e2e`).
 7. After the user confirms smoke OK: §7 Ship in each task `- staging: <date> (develop @ <short sha>)`, then

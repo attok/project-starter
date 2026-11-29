@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TASKS = path.join(ROOT, 'tasks');
@@ -88,6 +89,20 @@ function sections(body) {
 }
 const isPending = (c) => !c || c === '_pending_' || /^_pending_\s*$/.test(c);
 
+// ---------- git ----------
+const git = (...args) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });
+const inGit = () => git('rev-parse', '--is-inside-work-tree').stdout?.trim() === 'true';
+
+// Every bookkeeping change is committed (only tasks/), so progress is always in git history.
+function autoCommit(id, msg, flags = {}) {
+  if (flags['no-commit'] || !inGit()) return;
+  git('add', '--', 'tasks');
+  const r = git('commit', '-q', '-m', `chore(${id}): ${msg}`, '--', 'tasks');
+  const out = `${r.stdout}${r.stderr}`;
+  if (r.status === 0) console.log(`  ↳ committed: chore(${id}): ${msg}`);
+  else if (!/nothing (added )?to commit|no changes added|nothing to commit/.test(out)) console.warn(`⚠ auto-commit gagal:\n${out.trim()}`);
+}
+
 function appendLog(id, status, note = '') {
   if (!fs.existsSync(LOG)) fs.writeFileSync(LOG, '# Progress Log\n\n');
   fs.appendFileSync(LOG, `- ${now()} | ${id} | ${status} | ${note}\n`);
@@ -114,6 +129,7 @@ function cmdNew({ pos, flags }) {
   appendLog(id, 'draft', `created: ${title}`);
   writeBoard();
   console.log(`✔ ${id} dibuat → ${rel(file)}`);
+  autoCommit(id, `create task: ${title}`, flags);
 }
 
 function cmdStatus({ pos, flags }) {
@@ -138,6 +154,7 @@ function cmdStatus({ pos, flags }) {
   appendLog(t.fm.id, status, `${prev} → ${status}${note ? ': ' + note : ''}`);
   writeBoard();
   console.log(`✔ ${t.fm.id}: ${prev} → ${status}. Next: ${NEXT_CMD[status]}`);
+  autoCommit(t.fm.id, `status ${prev} -> ${status}`, flags);
 }
 
 function runCheck(t) {
@@ -156,6 +173,20 @@ function runCheck(t) {
   add(reports.length > 0, `test report ada: tests/reports/*-${id}.md`);
   const changelog = path.join(ROOT, 'CHANGELOG.md');
   add(fs.existsSync(changelog) && new RegExp(`^\\s*- .*\\b${id}\\b`, 'm').test(fs.readFileSync(changelog, 'utf8')), `CHANGELOG.md punya entri dengan ${id}`);
+  // Git (mandatory)
+  const repo = inGit();
+  add(repo, 'project berada di repo git');
+  if (repo) {
+    const branch = t.fm.branch;
+    const branchOk = git('show-ref', '--verify', '--quiet', `refs/heads/${branch}`).status === 0;
+    add(branchOk, `branch task ada: ${branch}`);
+    if (branchOk && git('show-ref', '--verify', '--quiet', 'refs/heads/develop').status === 0) {
+      const ahead = Number(git('rev-list', '--count', `develop..${branch}`).stdout.trim() || 0);
+      add(ahead > 0, `branch punya commit di atas develop (${ahead})`);
+    }
+    const dirty = git('status', '--porcelain', '--', '.', ':(exclude)tasks').stdout.trim();
+    add(!dirty, 'semua perubahan sudah di-commit (di luar tasks/)');
+  }
   return { ok: items.every((i) => i.ok), items };
 }
 
@@ -218,6 +249,7 @@ function cmdArchive({ pos }) {
   appendLog(t.fm.id, 'archived', rel(dest));
   writeBoard();
   console.log(`✔ ${t.fm.id} → ${rel(dest)}`);
+  autoCommit(t.fm.id, 'archive task', {});
 }
 
 function cmdLog({ pos }) {
@@ -235,7 +267,8 @@ const HELP = `Task CLI
   list [status]                     daftar task aktif
   board                             regenerate tasks/BOARD.md
   log "<msg>"                       catatan bebas ke tasks/LOG.md
-  archive <ID>                      pindahkan task shipped ke tasks/archive/`;
+  archive <ID>                      pindahkan task shipped ke tasks/archive/
+Setiap new/status/archive otomatis commit folder tasks/ (chore(<ID>): ...). Lewati dengan --no-commit.`;
 
 const [cmd, ...rest] = process.argv.slice(2);
 const args = parseArgs(rest);

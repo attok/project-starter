@@ -3,13 +3,15 @@
 ## Prasyarat
 | Untuk | Perlu |
 |---|---|
-| Semua stack | Node.js ≥ 22, npm, Git, Claude Code |
+| Semua stack | Node.js ≥ 22, npm, **Git (wajib, dengan identitas: `git config --global user.name` & `user.email`)**, Claude Code |
+| Disarankan | Repo kosong di GitHub/GitLab untuk project ini (remote `origin`) |
 | Laravel | PHP ≥ 8.3, Composer |
 | Deploy Docker + VPS | Docker (lokal opsional), akun GitHub, server VPS dengan Docker |
 | Deploy PaaS | Akun Vercel / Railway / Render |
 
 ## Langkah
-1. **Copy starter** ke folder project baru (atau "Use this template" di GitHub).
+1. **Copy starter** ke folder project baru. Cara terbaik: "Use this template" di GitHub (repo baru, history bersih).
+   Kalau clone langsung, ganti remote ke repo project-mu: `git remote set-url origin <url>`.
 2. **Buka di Claude Code** di folder itu. Saat diminta *trust folder*, setujui.
    Claude Code akan menawarkan install 5 plugin dari `.claude/settings.json`. Pilih install semua:
    | Plugin | Fungsi |
@@ -32,7 +34,7 @@
    /reload-plugins
    ```
 3. **Init project**: ketik `/init-project`. Jawab 4 pertanyaan (stack, database, deploy, nama),
-   lalu brief produk (untuk apa, siapa user, fitur inti).
+   URL remote git (boleh "nanti"), lalu brief produk (untuk apa, siapa user, fitur inti).
    Alternatif tanpa agent: `npm run init` di terminal.
    Init juga membuat `.mcp.json` berisi MCP server untuk stack yang dipilih:
    | MCP | Stack | Fungsi |
@@ -53,6 +55,13 @@
 - `project.config.json`: stack + perintah dev/lint/test/build (dibaca semua skill)
 - `.github/workflows/`: CI (lint, test, build, scan secret) + deploy (jika Docker+VPS)
 - `docs/product/overview.md`, `tasks/ROADMAP.md`, task draft untuk setiap fitur inti
-- Git repo dengan branch `main` dan `develop` (kamu bekerja dari `develop`)
+- Git repo dengan branch `main` dan `develop` (kamu bekerja dari `develop`), git hooks aktif,
+  dan kedua branch sudah di-push bila remote diisi
+
+## Anggota tim yang clone project
+Hooks git tidak ikut ter-clone otomatis. Setelah clone, jalankan sekali:
+```
+npm run git:setup
+```
 
 Lanjut: [02-workflow.md](02-workflow.md)

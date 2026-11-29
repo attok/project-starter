@@ -4,7 +4,8 @@
 //
 // Interactive:      node tools/init.mjs
 // Non-interactive:  node tools/init.mjs --yes --name my-app --stack nextjs|react-express|laravel \
-//                     --db none|postgres|mysql --deploy docker-vps|paas [--skip-install] [--no-git] [--keep-stacks]
+//                     --db none|postgres|mysql --deploy docker-vps|paas [--remote <git-url>] [--skip-install] [--keep-stacks]
+// Git is mandatory: init fails without git + git identity, always commits and creates `develop`.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -101,6 +102,7 @@ if (!flags.yes) {
   stack = await choose(rl, 'Stack:', Object.fromEntries(Object.entries(STACKS).map(([k, v]) => [k, v.label])), stack);
   db = await choose(rl, 'Database:', DBS, db);
   deploy = await choose(rl, 'Target deploy:', DEPLOYS, deploy);
+  flags.remote = flags.remote || (await rl.question('URL git remote origin (kosongkan jika belum ada): ')).trim() || undefined;
   rl.close();
 }
 name = (name || path.basename(ROOT)).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '');
@@ -113,8 +115,12 @@ if (!DEPLOYS[deploy]) die(`--deploy harus salah satu: ${Object.keys(DEPLOYS).joi
 const skipInstall = !!flags['skip-install'];
 
 // prerequisites
-const missing = S.needs.filter((b) => !has(b));
+const missing = ['git', ...S.needs].filter((b) => !has(b));
 if (missing.length) die(`Prasyarat belum terpasang: ${missing.join(', ')}. Install dulu lalu jalankan ulang.`);
+const git = (...args) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });
+for (const k of ['user.name', 'user.email']) {
+  if (!git('config', k).stdout?.trim()) die(`Git wajib: set identitas dulu → git config --global ${k} "<nilai>"`);
+}
 if (deploy === 'docker-vps' && !has('docker')) console.warn('⚠ docker tidak ditemukan — tidak wajib untuk dev lokal, tapi perlu untuk mencoba image.');
 
 // src must be empty (only .gitkeep allowed)
@@ -459,12 +465,30 @@ ${stack === 'nextjs' ? '| next-devtools | error runtime/build Next.js, daftar ro
 
 // ---------- cleanup & git ----------
 if (!flags['keep-stacks']) fs.rmSync(STACKS_DIR, { recursive: true, force: true });
-if (!flags['no-git'] && has('git')) {
-  if (!exists('.git')) run('git init -b main');
-  run('git add -A');
-  const c = spawnSync('git commit -q -m "chore: initialize project"', { cwd: ROOT, shell: true, stdio: 'inherit' });
-  if (c.status === 0) { run('git branch develop'); run('git switch develop'); }
-  else console.warn('⚠ git commit gagal (cek git user.name / user.email). Buat branch develop manual setelah commit pertama.');
+// ---------- git (mandatory) ----------
+if (!exists('.git')) run('git init -b main');
+else if (git('branch', '--show-current').stdout.trim() === 'master') {
+  // unborn branch (no commits yet) can't be renamed with `branch -m` on every git version
+  if (git('rev-parse', '--verify', '--quiet', 'HEAD').status === 0) run('git branch -m master main');
+  else run('git symbolic-ref HEAD refs/heads/main');
+}
+if (git('branch', '--show-current').stdout.trim() !== 'main') run('git switch main');
+process.env.ALLOW_MAIN_COMMIT = '1'; // the init commit is the only allowed direct commit on main
+for (const h of ['pre-commit', 'commit-msg']) { try { fs.chmodSync(path.join(ROOT, '.githooks', h), 0o755); } catch { /* windows */ } }
+run('git add -A');
+run('git commit -q -m "chore: initialize project"'); // before hooks are enabled (hooks block commits on main)
+run('npm run git:setup'); // core.hooksPath=.githooks + merge driver for tasks/BOARD.md
+if (git('show-ref', '--verify', '--quiet', 'refs/heads/develop').status !== 0) run('git branch develop');
+run('git switch develop');
+const origin = git('remote', 'get-url', 'origin');
+if (flags.remote) {
+  run(`git remote ${origin.status === 0 ? 'set-url' : 'add'} origin ${flags.remote}`);
+  run('git push -u origin main');
+  run('git push -u origin develop');
+} else if (origin.status === 0) {
+  console.warn(`⚠ origin masih menunjuk ke ${origin.stdout.trim()}. Jika itu repo starter, ganti: git remote set-url origin <url-project> lalu git push -u origin main develop`);
+} else {
+  console.warn('⚠ Belum ada remote. Setelah buat repo kosong di GitHub: git remote add origin <url> lalu git push -u origin main develop');
 }
 
 console.log(`

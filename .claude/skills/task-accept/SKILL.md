@@ -24,9 +24,9 @@ Input: task ID `$ARGUMENTS`.
    - OK → tick `[x]`; manual TC → update `Last result` in `tests/cases/<feature>.md` and the report's Manual table
    - Not OK → write the issue under §4 as `- UAT: <issue>`, run
      `node tools/task.mjs status $ARGUMENTS in-progress "UAT: <short>"` and stop (next: `/task-implement $ARGUMENTS`).
-5. All ticked → `node tools/task.mjs check $ARGUMENTS`. Fix any missing doc item it reports (docs only, no code), re-check.
-6. `node tools/task.mjs status $ARGUMENTS done "accepted by user"`
-   Commit docs: `docs(<ID>): acceptance`.
+5. All ticked → commit the doc updates (test case doc, report): `git add -A` + `git commit -m "docs(<ID>): acceptance"`.
+   Then `node tools/task.mjs check $ARGUMENTS`. Fix any missing doc item it reports (docs only, no code), commit, re-check.
+6. `node tools/task.mjs status $ARGUMENTS done "accepted by user"` (auto-commits the task file).
 
 ## Rules
 - Never tick an item on the user's behalf without evidence. The user is the judge of AC.

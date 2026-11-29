@@ -80,10 +80,20 @@ Never edit `tasks/BOARD.md` or task frontmatter `status` by hand. Every skill en
 - [ ] `CHANGELOG.md` [Unreleased] has a line with the task ID
 - [ ] Acceptance checklist (§6) fully ticked by the user
 - [ ] No secrets in diff
+- [ ] Task branch exists, has commits ahead of `develop`, working tree clean
 
-## 8. Git
-- Branches: `main` = production, `develop` = staging, `feat/<ID>-<slug>` / `fix/<ID>-<slug>` per task.
-- Commits: Conventional Commits with task ID: `feat(T-001): add login form`.
+## 8. Git (mandatory)
+Git is required. No git repo or a missing `.githooks` setup → stop and tell the user to run `npm run git:setup`
+(or `/init-project` for a new project).
+- Branches: `main` = production, `develop` = staging, `feat/<ID>-<slug>` / `fix/<ID>-<slug>` / `chore/<ID>-<slug>` per task
+  (the exact name is in the task frontmatter `branch`).
+- Where work happens: task bookkeeping before implementation (new/detail/plan) on `develop`; all code on the task
+  branch; never commit directly to `main` (the pre-commit hook blocks it).
+- Commits: Conventional Commits with the task ID: `feat(T-001): add login form`. The commit-msg hook enforces it.
+- `tools/task.mjs` auto-commits `tasks/` on every new/status/archive (`chore(T-001): status ...`). Don't commit
+  those files separately and don't pass `--no-commit` unless the user asks.
+- Never leave code changes uncommitted at the end of a skill. `task.mjs check` fails on a dirty tree.
+- Never `--no-verify`, never force-push, never rewrite pushed history. If a hook blocks you, fix the cause.
 - Never push, merge to `main`, tag, or deploy unless executing `/deploy` with the user's go-ahead.
 
 ## 9. Plugins (techniques, not a second workflow)

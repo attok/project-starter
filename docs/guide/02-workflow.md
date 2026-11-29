@@ -64,6 +64,32 @@ flowchart LR
   merge `develop` → `main`, membuat tag, push. Production ter-deploy.
 - **Kamu:** smoke test production. Task jadi **shipped** dan dipindah ke `tasks/archive/`.
 
+## Git (wajib)
+Git adalah bagian wajib framework. Setiap progres juga tercatat di history git.
+| Aturan | Penegak |
+|---|---|
+| `main` = production, `develop` = staging, 1 branch per task (`feat/T-001-...`, `fix/...`, `chore/...`) | skill + hook |
+| Tidak boleh commit langsung ke `main`, rilis hanya lewat `/deploy production` | hook `pre-commit` |
+| File `.env` dan pola secret (private key, token GitHub/AWS/Stripe/Slack) tidak bisa di-commit | hook `pre-commit` + CI gitleaks |
+| Format commit `<type>(T-xxx): ringkasan`; di branch task wajib menyebut ID task | hook `commit-msg` |
+| Setiap perubahan status task otomatis di-commit (`chore(T-001): status ...`) | `tools/task.mjs` |
+| Task tidak bisa `done` jika branch belum ada, belum ada commit, atau ada perubahan belum di-commit | `task.mjs check` |
+| Merge banyak task ke `develop` tanpa konflik di `LOG.md` / `BOARD.md` | `.gitattributes` |
+
+```mermaid
+gitGraph
+  commit id: "init"
+  branch develop
+  commit id: "T-001 draft/plan"
+  branch feat/T-001-login
+  commit id: "feat(T-001)"
+  commit id: "test(T-001)"
+  checkout develop
+  merge feat/T-001-login id: "deploy staging"
+  checkout main
+  merge develop id: "v0.1.0" tag: "v0.1.0"
+```
+
 ## Perintah bantu
 | Perintah | Fungsi |
 |---|---|

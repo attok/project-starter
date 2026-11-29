@@ -14,7 +14,8 @@ ide → /task-new → /task-detail → /task-plan → /task-implement → /task-
 - **Dokumentasi built-in**: dokumen fitur & proses bisnis (diagram mermaid), dokumen test case, laporan test, CHANGELOG.
 - **Pilih stack saat init**: Next.js fullstack, React (Vite) + Express, atau Laravel. Database: none / PostgreSQL / MySQL.
 - **Deploy**: Docker + VPS (GitHub Actions + GHCR) atau PaaS (Vercel / Railway / Render), dengan environment staging & production.
-- **Secret aman**: semua credential hanya di `.env`. Agent diblokir membaca `.env`, dan CI memindai secret (gitleaks).
+- **Git wajib**: branch per task, hook menolak commit ke `main`, file `.env`/secret, dan format commit yang salah. Setiap perubahan status task otomatis di-commit.
+- **Secret aman**: semua credential hanya di `.env`. Agent diblokir membaca `.env`, hook dan CI (gitleaks) memindai secret.
 - **Hemat token**: aturan agent ringkas, bookkeeping dikerjakan script (`tools/task.mjs`), satu task per sesi.
 
 ## Mulai
@@ -84,6 +85,7 @@ docs/product/        visi & proses bisnis  docs/tech/           arsitektur & kep
 tasks/               task, BOARD, ROADMAP, LOG
 tests/               test case, laporan, checklist, e2e (Playwright)
 tools/               init.mjs (wizard), task.mjs (task CLI)
+.githooks/           pre-commit, commit-msg (aktif via npm run git:setup)
 ```
 
 ## Perintah terminal (tanpa agent, gratis)
@@ -94,6 +96,18 @@ node tools/task.mjs check T-001       cek Definition of Done
 node tools/task.mjs help              semua perintah
 ```
 
+## Git (wajib)
+| Branch | Fungsi |
+|---|---|
+| `main` | production, hanya menerima merge dari `develop` saat `/deploy production` |
+| `develop` | staging + tempat task dibuat/direncanakan |
+| `feat/T-xxx-...`, `fix/...`, `chore/...` | satu branch per task, tempat semua kode ditulis |
+
+- Format commit: `feat(T-001): add login form` (dipaksa hook `commit-msg`).
+- Hook `pre-commit` menolak commit langsung ke `main`, file `.env`, dan pola secret.
+- Anggota tim yang baru clone: jalankan `npm run git:setup` sekali untuk mengaktifkan hooks.
+- Detail: [docs/guide/02-workflow.md](docs/guide/02-workflow.md#git-wajib)
+
 ## Aturan penting
 - Credential/secret **hanya di `.env`**, tidak pernah di-commit: [docs/guide/04-env-secrets.md](docs/guide/04-env-secrets.md)
 - Tidak ada coding sebelum plan disetujui. Satu task per sesi chat.
@@ -101,4 +115,4 @@ node tools/task.mjs help              semua perintah
 - Tips efektif & hemat token: [docs/guide/05-tips-hemat-token.md](docs/guide/05-tips-hemat-token.md)
 
 ## Prasyarat
-Node.js ≥ 22, npm, Git, Claude Code. Laravel: PHP ≥ 8.3 + Composer. Docker + VPS: akun GitHub + server dengan Docker.
+Node.js ≥ 22, npm, **Git (wajib, dengan `user.name` & `user.email`)**, Claude Code. Laravel: PHP ≥ 8.3 + Composer. Docker + VPS: akun GitHub + server dengan Docker.

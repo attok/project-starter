@@ -8,13 +8,17 @@ disable-model-invocation: true
 
 ## Steps
 1. Read `project.config.json`. If `"initialized": true` → tell the user it is already initialized and stop.
-2. Ask in ONE AskUserQuestion call (4 questions):
+2. Git is mandatory. Check `git --version`, `git config user.name`, `git config user.email`. Missing → tell the user
+   the exact command to fix it and stop.
+   Ask in ONE AskUserQuestion call (4 questions):
    - **Stack**: `nextjs` (Next.js fullstack + TS + Tailwind) | `react-express` (React Vite + Express API, TS) | `laravel` (Laravel)
    - **Database**: `none` | `postgres` | `mysql`
    - **Deploy**: `docker-vps` (Docker Compose + GitHub Actions + VPS) | `paas` (Vercel / Railway / Render)
    - **Project name** (kebab-case) — offer the current folder name as the first option
+   Then ask once (free text): the URL of an **empty** git remote repo for this project, or "nanti".
 3. Run (it can take a few minutes; run in background if your tool allows and wait for it):
-   `node tools/init.mjs --yes --name <name> --stack <stack> --db <db> --deploy <deploy>`
+   `node tools/init.mjs --yes --name <name> --stack <stack> --db <db> --deploy <deploy> [--remote <url>]`
+   It commits on `main`, enables the git hooks, creates `develop`, and pushes both branches when `--remote` is given.
    On failure: show the last error lines only; prerequisites missing → tell the user what to install, stop.
 4. Product brief — ask in ONE message (free text is fine):
    1) Aplikasi ini untuk apa / masalah apa yang diselesaikan?
@@ -25,8 +29,8 @@ disable-model-invocation: true
 6. Roadmap: in `tasks/ROADMAP.md` set milestone `v0.1 MVP`. For each core feature run
    `node tools/task.mjs new "<feature title>" --type feature --feature <slug> --priority <P1 for core, P2 otherwise> --size M`
    and list the IDs in the milestone row.
-7. `node tools/task.mjs log "project initialized: <stack>/<db>/<deploy>"`. Commit:
-   `git add -A` + `git commit -m "chore: initialize project (<stack>)"` (init.mjs already ran git init).
+7. You are on `develop`. Commit the brief docs: `git add -A` + `git commit -m "docs: product brief and roadmap"`
+   (task files were already auto-committed by `task.mjs new`). Push only if a remote was given.
 
 ## Output (≤ 8 lines)
 Stack summary, how to run dev (`commands.dev` from config), number of draft tasks, then:

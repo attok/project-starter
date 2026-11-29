@@ -1,0 +1,27 @@
+#!/bin/sh
+# Framework guard (aktif via `npm run git:setup`):
+# 1) tidak boleh commit langsung ke main  2) tidak boleh commit file .env  3) tolak pola secret umum
+
+branch=$(git symbolic-ref --short HEAD 2>/dev/null)
+git_dir=$(git rev-parse --git-dir)
+if [ "$branch" = "main" ] && [ ! -f "$git_dir/MERGE_HEAD" ] && [ "$ALLOW_MAIN_COMMIT" != "1" ]; then
+  echo "✖ Commit langsung ke main dilarang. Kerjakan di branch task (feat/T-xxx-...) dari develop."
+  echo "  Rilis ke main hanya lewat /deploy production (merge develop → main)."
+  exit 1
+fi
+
+env_files=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$')
+if [ -n "$env_files" ]; then
+  echo "✖ File env tidak boleh di-commit (berisi secret):"
+  echo "$env_files"
+  echo "  Jalankan: git restore --staged <file>"
+  exit 1
+fi
+
+secrets=$(git diff --cached -U0 --diff-filter=ACMR | grep -E '^\+' | grep -E 'BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,}|sk_live_[0-9A-Za-z]{20,}|xox[baprs]-[0-9A-Za-z-]{10,}')
+if [ -n "$secrets" ]; then
+  echo "✖ Terdeteksi pola secret di perubahan. Pindahkan nilainya ke .env, pakai placeholder di .env.example."
+  exit 1
+fi
+
+exit 0

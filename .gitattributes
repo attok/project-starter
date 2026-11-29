@@ -1,0 +1,11 @@
+# Line endings: LF everywhere (git hooks & shell scripts break with CRLF)
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+
+# Task bookkeeping: avoid merge conflicts when several task branches merge into develop
+tasks/LOG.md merge=union
+# BOARD.md is generated: keep ours on merge, then regenerate with `node tools/task.mjs board`
+# (driver registered by `npm run git:setup`)
+tasks/BOARD.md merge=ours
