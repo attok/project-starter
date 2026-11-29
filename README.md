@@ -13,7 +13,7 @@ flowchart LR
 ```
 
 **Daftar isi:** [Fitur](#fitur-utama) · [Prasyarat](#prasyarat) · [Mulai](#mulai-cepat) · [Alur kerja](#alur-kerja-per-task) ·
-[Progress](#progress-per-tahapan) · [Temuan](#temuan-dari-agent) · [Skill](#skill-slash-command) · [Pilihan stack](#pilihan-saat-init) ·
+[Progress](#progress-per-tahapan) · [Temuan](#temuan-dari-agent) · [Skill](#skill-slash-command) · [Pilihan stack](#pilihan-stack-database--deploy) ·
 [Plugin & MCP](#plugin--mcp) · [Git & tim](#git--tim) · [Secret](#secret--credential) · [Struktur](#struktur-folder) ·
 [Terminal](#perintah-terminal) · [Dokumentasi](#dokumentasi-lengkap)
 
@@ -110,14 +110,39 @@ Temuan **high** langsung dilaporkan. Lewat `/findings` kamu memilih mana yang di
 | Pantau | `/status` | Ringkasan project + 1 saran langkah berikutnya |
 | | `/findings` | Tinjau temuan agent: jadikan task atau tutup |
 
-## Pilihan saat init
-| Pilihan | Opsi |
-|---|---|
-| **Stack** | `nextjs` Next.js fullstack (React, TS, Tailwind, Vitest) · `nuxt` Nuxt fullstack (Vue, TS, ESLint, Vitest) · `sveltekit` SvelteKit fullstack (Svelte 5, TS, ESLint, Vitest) · `react-express` React (Vite) + Express API (TS, Vitest) · `laravel` Laravel (Pest/PHPUnit, Pint) |
-| **Database** | `none` · `postgres` · `supabase` (managed Postgres + Auth/Storage) · `mysql` · `mariadb`. Node stack memakai Prisma 7, Laravel memakai Eloquent |
-| **Deploy** | `docker-vps` Docker Compose + GHCR + VPS · `vps-ssh` VPS Ubuntu via SSH (PM2/php-fpm, tanpa Docker) · `paas` Vercel / Railway / Render |
+## Pilihan stack, database & deploy
+Dipilih sekali saat `/init-project`. Setiap stack mendapat health check + test, CI, ketiga opsi deploy, dan MCP yang sesuai.
 
-Semua deploy: `develop` → **staging**, tag `vX.Y.Z` di `main` → **production**. Panduan setup server, secret GitHub,
+### Stack
+| Stack | Isi | Cocok untuk | Kemudahan bagi agent |
+|---|---|---|---|
+| `laravel` | Laravel (PHP), Pest/PHPUnit, Pint, Eloquent | Aplikasi bisnis/CRUD, admin, tim PHP | ★★★★★ konvensi paling kuat, fitur bawaan lengkap, Laravel Boost MCP |
+| `nextjs` | Next.js fullstack (React, TS, Tailwind, Vitest) | Web app umum, SEO, ekosistem terbesar | ★★★★☆ contoh kode terbanyak; API sering berubah antar versi (dibantu next-devtools MCP) |
+| `nuxt` | Nuxt fullstack (Vue, TS, ESLint, Vitest) | Tim Vue, sering dipasangkan dengan Laravel | ★★★★☆ konvensi kuat; auto-import membuat kode kurang eksplisit (dibantu Nuxt MCP) |
+| `sveltekit` | SvelteKit fullstack (Svelte 5, TS, ESLint, Vitest) | App ringan & cepat, kode paling ringkas | ★★★☆☆ Svelte 5 relatif baru (dibantu Svelte MCP + autofixer) |
+| `react-express` | React (Vite) + Express API terpisah (TS, Vitest) | Frontend & API dipisah, API dipakai klien lain | ★★☆☆☆ paling bebas, jadi paling banyak keputusan dan rawan tidak konsisten |
+
+**Rekomendasi:** kalau tidak masalah dengan PHP, pilih **Laravel** untuk hasil paling konsisten dan paling sedikit putaran perbaikan.
+Kalau harus JS/TS, pilih **Next.js**. Pilih Nuxt atau SvelteKit bila tim sudah terbiasa dengan Vue atau Svelte.
+
+### Database
+| Opsi | Keterangan |
+|---|---|
+| `none` | Tanpa database |
+| `postgres` | PostgreSQL, container di Docker/server sendiri |
+| `supabase` | PostgreSQL managed + Auth/Storage. Client `@supabase/supabase-js`, Supabase MCP read-only |
+| `mysql` · `mariadb` | MySQL 8 / MariaDB 11 |
+
+Stack Node memakai **Prisma 7**, Laravel memakai **Eloquent**.
+
+### Deploy
+| Opsi | Cara kerja | Cocok untuk |
+|---|---|---|
+| `docker-vps` | GitHub Actions build image → GHCR → SSH → `docker compose up` | Server sendiri, environment identik, rollback per image |
+| `vps-ssh` | GitHub Actions SSH → `git checkout` → `deploy/deploy.sh` (PM2 / php-fpm + Nginx) | VPS Ubuntu biasa tanpa Docker, hemat resource |
+| `paas` | Vercel / Netlify / Cloudflare / Railway / Render deploy dari branch | Tanpa urus server |
+
+Semua opsi: `develop` → **staging**, tag `vX.Y.Z` di `main` → **production**. Panduan setup server, secret GitHub,
 dan rollback: [docs/guide/03-deploy.md](docs/guide/03-deploy.md)
 
 ## Plugin & MCP
@@ -213,7 +238,8 @@ node tools/task.mjs help              semua perintah
 | [CLAUDE.md](CLAUDE.md) | Aturan agent |
 
 ## Mengembangkan starter ini
-- Template per stack ada di `tools/stacks/<stack>/` (`base/` selalu disalin, `docker/` hanya untuk deploy `docker-vps`).
+- Template per stack ada di `tools/stacks/<stack>/` (`nextjs`, `nuxt`, `sveltekit`, `react-express`, `laravel`):
+  `base/` selalu disalin, `docker/` hanya untuk deploy `docker-vps`. Scaffold-nya memakai CLI resmi tiap framework.
   Folder ini dihapus dari project hasil init.
 - Hooks git sengaja **tidak aktif** di repo starter ini, agar kamu bisa commit langsung ke `main` saat mengembangkannya.
   Hooks baru aktif di project hasil init.
