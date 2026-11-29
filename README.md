@@ -84,6 +84,8 @@ node tools/init.mjs --yes --name my-app --stack laravel --db postgres --deploy v
 | 7 | `/deploy staging` | Checklist rilis, merge ke `develop` (atau buka PR), deploy staging | Smoke test staging |
 | 8 | `/deploy production` | Versi + CHANGELOG, merge ke `main`, tag, deploy production | Konfirmasi & smoke test |
 
+- **Contoh sesi lengkap** satu fitur ("Login kasir", dari `/task-new` sampai `v0.1.0` di production) dengan output asli:
+  [docs/guide/06-contoh-sesi.md](docs/guide/06-contoh-sesi.md)
 - Darurat di production: `node tools/task.mjs new "..." --hotfix` → `/deploy hotfix T-xxx`.
 - Ketik `/clear` setelah satu task selesai. Semua konteks tersimpan di file task.
 - Lengkap: [docs/guide/02-workflow.md](docs/guide/02-workflow.md)
@@ -91,14 +93,17 @@ node tools/init.mjs --yes --name my-app --stack laravel --db postgres --deploy v
 ## Progress per tahapan
 `/progress` menanyakan **goal utama** sistem dan **fitur** yang akan dibuat, lalu mengusulkan tahapan, misalnya
 PH-1 MVP → PH-2 Beta → PH-3 Launch, masing-masing dengan target tanggal. Setiap task disambungkan ke fase, lalu progress
-dihitung otomatis dari status task (draft 0% … in-progress 40% … done 90% … shipped 100%), ditimbang ukuran task.
+dihitung otomatis dari status task (draft 0% … in-progress 40% … done 90% … shipped 100%), ditimbang ukuran task (S/M/L).
+Fitur yang belum punya task dihitung sebagai satu task M bernilai 0%, jadi fase baru 100% bila **semua** fiturnya selesai.
 
 ```
-Project: █████████░░░░░░░░░░░ 47% · 1/3 shipped
+$ node tools/task.mjs progress
+Goal: Aplikasi kasir UMKM yang mencatat penjualan dan stok secara realtime
+Project: ██░░░░░░░░░░░░░░░░░░ 11% · 1/1 shipped
 
-PH-1 MVP — ███████░░░ 70% · ⚠ terlambat · target 2026-11-01
+PH-1 MVP — ██░░░░░░░░ 20% · berjalan · target 2026-12-31
   auth               ██████████ 100%  T-001:shipped
-  sales              ██████░░░░ 60%  T-002:testing
+  sales              — belum ada task
   receipt            — belum ada task
 ```
 
@@ -275,6 +280,7 @@ test case ada, laporan test ada, CHANGELOG berisi ID task, dan branch task ada d
 | [03 Deploy](docs/guide/03-deploy.md) | Docker + VPS, VPS SSH, PaaS, rollback, smoke test |
 | [04 Env & secrets](docs/guide/04-env-secrets.md) | Aturan credential & daftar key |
 | [05 Tips hemat token](docs/guide/05-tips-hemat-token.md) | Cara efektif berinteraksi dengan agent |
+| [06 Contoh sesi](docs/guide/06-contoh-sesi.md) | Satu fitur end-to-end, dari ide sampai production, dengan output asli |
 | [CONTRIBUTING](CONTRIBUTING.md) | Aturan tim: branch, commit, PR, review, hotfix |
 | [CLAUDE.md](CLAUDE.md) | Aturan agent |
 

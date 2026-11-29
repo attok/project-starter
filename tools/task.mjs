@@ -403,15 +403,20 @@ function computeProgress() {
   const r = readRoadmap();
   const tasks = taskFiles(true).map(parse);
   const { hist, events } = taskHistory();
-  const score = (list) => {
-    const w = list.reduce((s, t) => s + (SIZE_WEIGHT[t.fm.size] || 2), 0);
-    return w ? Math.round(list.reduce((s, t) => s + (SIZE_WEIGHT[t.fm.size] || 2) * (STATUS_PCT[t.fm.status] ?? 0), 0) / w) : 0;
-  };
+  // Weighted average of {w: weight, p: percent}. A feature without any task counts as one M-sized
+  // task at 0%, so a phase/project can't reach 100% while planned features are still untouched.
+  const items = (list) => list.map((t) => ({ w: SIZE_WEIGHT[t.fm.size] || 2, p: STATUS_PCT[t.fm.status] ?? 0 }));
+  const PLACEHOLDER = { w: SIZE_WEIGHT.M, p: 0 };
+  const avg = (xs) => { const w = xs.reduce((s, x) => s + x.w, 0); return w ? Math.round(xs.reduce((s, x) => s + x.w * x.p, 0) / w) : 0; };
+  const score = (list) => avg(items(list));
+  let allItems = [];
   const phases = r.phases.map((p) => {
     const pt = tasks.filter((t) => t.fm.phase === p.id).sort((a, b) => a.fm.id.localeCompare(b.fm.id));
     const features = [...p.features, ...[...new Set(pt.map((t) => t.fm.feature))].filter((s) => !p.features.some((f) => f.slug === s)).map((s) => ({ slug: s, name: s, extra: true }))]
       .map((f) => { const ft = pt.filter((t) => t.fm.feature === f.slug); return { ...f, tasks: ft, pct: score(ft) }; });
-    const pct = score(pt);
+    const phaseItems = [...items(pt), ...features.filter((f) => !f.tasks.length).map(() => PLACEHOLDER)];
+    allItems = allItems.concat(phaseItems);
+    const pct = avg(phaseItems);
     const started = pt.map((t) => hist[t.fm.id]?.['in-progress']).filter(Boolean).sort()[0];
     const finished = pt.length && pct === 100 ? pt.map((t) => hist[t.fm.id]?.shipped).filter(Boolean).sort().at(-1) : undefined;
     let state = !pt.length ? 'belum ada task' : pct === 100 ? 'selesai' : started ? 'berjalan' : 'belum mulai';
@@ -420,7 +425,7 @@ function computeProgress() {
     return { ...p, tasks: pt, features, pct, started, finished, state, emptyFeatures };
   });
   const linked = tasks.filter((t) => r.phases.some((p) => p.id === t.fm.phase));
-  return { goal: r.goal, phases, overall: score(linked), unlinked: tasks.filter((t) => !linked.includes(t) && t.fm.status !== 'shipped'), hist, events, total: linked.length, shipped: linked.filter((t) => t.fm.status === 'shipped').length };
+  return { goal: r.goal, phases, overall: avg(allItems), unlinked: tasks.filter((t) => !linked.includes(t) && t.fm.status !== 'shipped'), hist, events, total: linked.length, shipped: linked.filter((t) => t.fm.status === 'shipped').length };
 }
 
 function writeRoadmap(prog = computeProgress()) {
@@ -460,7 +465,7 @@ function writeRoadmap(prog = computeProgress()) {
       ...prog.unlinked.map((t) => `- ${t.fm.id} [${t.fm.status}] ${t.fm.title} (\`${t.fm.feature}\`)`), '');
   }
   L.push('## Cara hitung', '', `Progress task berdasarkan status: ${Object.entries(STATUS_PCT).map(([k, v]) => `${k} ${v}%`).join(' · ')}.`,
-    'Progress fitur/fase/project = rata-rata tertimbang ukuran task (S=1, M=2, L=3). Fitur tanpa task belum dihitung, jadi buat task untuknya agar progress akurat.', '');
+    'Progress fitur/fase/project = rata-rata tertimbang ukuran task (S=1, M=2, L=3). Fitur yang belum punya task dihitung sebagai 1 task ukuran M bernilai 0%, sehingga fase baru 100% bila semua fiturnya selesai.', '');
   fs.writeFileSync(ROADMAP_MD, L.join('\n'));
 }
 

@@ -70,7 +70,9 @@ Struktur: **goal utama → tahapan/fase → fitur → task**.
    yang akan dibuat, lalu mengusulkan fase (mis. PH-1 MVP, PH-2 Beta, PH-3 Launch) dengan target tanggal. Kamu setujui atau ubah.
 2. Setiap task disambungkan ke fase (`/task-new` menanyakannya, atau `node tools/task.mjs link T-007 PH-2`).
 3. Progress dihitung otomatis dari status task, misalnya `draft` 0%, `in-progress` 40%, `done` 90%, `shipped` 100%,
-   ditimbang ukuran task (S/M/L). Kamu melihat persentase per **fitur**, **fase**, dan **project**.
+   ditimbang ukuran task (S/M/L). Fitur yang belum punya task dihitung sebagai satu task M bernilai 0%, jadi fase baru
+   100% bila semua fiturnya selesai. Kamu melihat persentase per **fitur**, **fase**, dan **project**.
+   Contoh lengkap: [06-contoh-sesi.md](06-contoh-sesi.md).
 4. `tasks/ROADMAP.md` diperbarui setiap kali status task berubah. Isinya ringkasan, progress bar, fitur yang belum
    punya task, timeline per task (dibuat, mulai, done, staging, shipped + versi), status fase (berjalan / ⚠ terlambat / selesai),
    dan riwayat kejadian.

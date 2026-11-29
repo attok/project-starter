@@ -46,5 +46,6 @@ Source of truth: `tasks/roadmap.json` (goal + phases + features), task frontmatt
 
 ## Rules
 - Progress comes only from the CLI calculation (status-weighted, size-weighted). Never estimate % yourself.
-- A feature with no task counts as 0% visible work. Recommend creating tasks for it instead of reporting it as done.
+- A feature with no task counts as one M-sized task at 0%, so a phase only reaches 100% when every feature is done.
+  Recommend creating tasks for empty features.
 - Roadmap edits are bookkeeping: run them on `develop` (they auto-commit as `chore(roadmap): ...`).
