@@ -38,9 +38,11 @@
    ```
 3. **Init project**: ketik `/init-project`. Jawab 4 pertanyaan (stack, database, deploy, nama),
    URL remote git (boleh "nanti"), lalu brief produk (untuk apa, siapa user, fitur inti).
-   Dua pilihan bersih-bersih:
+   Tiga pilihan tambahan:
    - **Hapus history git starter & buat repo baru** (`--fresh-git`): disarankan bila folder hasil clone starter.
      Folder `.git` lama dihapus permanen, lalu `git init` ulang untuk project-mu.
+   - **Tambah AI SDK** (`--ai`): hanya bila app butuh fitur AI. Laravel memakai `laravel/ai`, stack Node memakai Vercel AI SDK.
+     Isi key provider yang dipakai di `.env` (lihat [04-env-secrets.md](04-env-secrets.md)).
    - **Hapus file khusus starter** (`--cleanup`): wizard init, skill `/init-project`, dan catatan pengembangan starter di README.
    Alternatif tanpa agent: `npm run init` di terminal.
    Init juga membuat `.mcp.json` berisi MCP server untuk stack yang dipilih:

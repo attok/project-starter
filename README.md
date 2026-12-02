@@ -33,6 +33,7 @@ flowchart LR
 | **Deploy staging & production** | Docker + VPS, VPS Ubuntu via SSH, atau PaaS, otomatis lewat GitHub Actions |
 | **Git wajib & siap tim** | Branch per task, hooks penjaga, assignee, mode PR + review, aturan lengkap di [CONTRIBUTING.md](CONTRIBUTING.md) |
 | **Secret aman** | Credential hanya di `.env`. Agent diblokir membaca `.env`, hook & CI (gitleaks) memindai secret |
+| **Fitur AI (opsional)** | `--ai` saat init memasang AI SDK resmi (Laravel AI SDK / Vercel AI SDK), dengan test yang tidak memanggil provider sungguhan |
 | **Agent memberi saran** | Bug/risiko/ide di luar scope dicatat sebagai temuan, kamu yang memutuskan |
 | **Hemat token** | Aturan agent ringkas, bookkeeping dikerjakan script, satu task per sesi |
 
@@ -71,6 +72,7 @@ node tools/init.mjs --yes --name my-app --stack laravel --db postgres --deploy v
 | `--stack` · `--db` · `--deploy` | Pilihan stack, database, deploy ([lihat pilihan](#pilihan-stack-database--deploy)) |
 | `--remote <url>` | Set `origin` lalu push `main` + `develop` |
 | `--fresh-git` | Hapus `.git` milik starter (history & remote) dan buat repo baru. Disarankan bila folder hasil clone starter. **Permanen.** |
+| `--ai` | Tambah AI SDK untuk fitur AI ([lihat di bawah](#fitur-ai-opsional---ai)) |
 | `--cleanup` | Hapus file khusus starter setelah init: wizard `tools/init.mjs`, skill `/init-project`, script `npm run init`, dan bagian "Mengembangkan starter ini" di README |
 | `--skip-install` | Tanpa install dependency (untuk uji cepat) |
 
@@ -168,6 +170,19 @@ Stack Node memakai **Prisma 7**, Laravel memakai **Eloquent**, Django memakai **
 
 Semua opsi: `develop` → **staging**, tag `vX.Y.Z` di `main` → **production**. Panduan setup server, secret GitHub,
 dan rollback: [docs/guide/03-deploy.md](docs/guide/03-deploy.md)
+
+### Fitur AI (opsional, `--ai`)
+Untuk app yang butuh chatbot, ringkasan, klasifikasi, atau RAG. Tidak dipasang default karena tidak semua app butuh AI.
+
+| Stack | SDK | Lokasi |
+|---|---|---|
+| Laravel | [Laravel AI SDK](https://laravel.com/php/ai/sdk) (`laravel/ai`): agent, tool, structured output, embeddings, riwayat percakapan. Init juga publish `config/ai.php` + migrasi | `src/` |
+| Next.js · Nuxt · SvelteKit | Vercel AI SDK (`ai`, `@ai-sdk/openai`, `@ai-sdk/anthropic`) | `src/` (server) |
+| React + Express / NestJS | Vercel AI SDK | `src/api` saja, tidak pernah di web |
+| Django | Belum ada SDK terpadu: hanya placeholder key, SDK provider dipilih per task | `src/` |
+
+Aturan agent ([CLAUDE.md](CLAUDE.md) §11): fitur AI wajib lewat SDK (bukan HTTP langsung), hanya di server, key hanya di `.env`,
+dan **test memakai fake/mock SDK** sehingga CI tidak memanggil provider dan tidak ada biaya.
 
 ## Plugin & MCP
 **Plugin** (ditawarkan otomatis dari `.claude/settings.json`):

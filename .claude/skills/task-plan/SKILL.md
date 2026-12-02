@@ -22,6 +22,7 @@ Input: task ID `$ARGUMENTS`.
    - **Test Plan** table `TC | AC | Type (unit/e2e/manual) | Ringkas` — every AC has ≥ 1 TC.
      TC IDs: `TC-<feature>-<n>`; check `tests/cases/<feature>.md` for the next free number.
    - **Dependencies**: new packages only if necessary, with reason
+   - **AI features**: use the SDK from `project.config.json` → `ai` (CLAUDE.md §11); every AI TC is a unit test with the SDK fake
    - **Risks** + rollback note when data/migrations are involved
    - **Approval**: keep `Approved by user: (diisi /task-implement)`
 4. Significant technical decision (new library, schema pattern)? Add one row to `docs/tech/decisions.md`.

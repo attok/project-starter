@@ -5,7 +5,8 @@
 // Interactive:      node tools/init.mjs
 // Non-interactive:  node tools/init.mjs --yes --name my-app --stack nextjs|nuxt|sveltekit|react-express|react-nestjs|django|laravel \
 //                     --db none|postgres|supabase|mysql|mariadb --deploy docker-vps|vps-ssh|paas [--remote <git-url>]
-//                     [--fresh-git] [--cleanup] [--skip-install] [--keep-stacks]
+//                     [--fresh-git] [--cleanup] [--ai] [--skip-install] [--keep-stacks]
+//   --ai         add an AI SDK (Laravel: laravel/ai · Node stacks: Vercel AI SDK) + provider key placeholders
 //   --fresh-git  delete the starter's .git (history + remote) and start a brand-new repo for this project
 //   --cleanup    delete starter-only files after init (init wizard, /init-project skill, starter notes in README)
 // Git is mandatory: init fails without git + git identity, always commits and creates `develop`.
@@ -160,6 +161,7 @@ if (!flags.yes) {
     flags['fresh-git'] = await yes('Hapus history git starter (folder .git) dan mulai repo baru untuk project ini?');
   }
   if (flags.cleanup === undefined) flags.cleanup = await yes('Hapus file khusus starter setelah init (wizard init, skill /init-project)?');
+  if (flags.ai === undefined) flags.ai = /^y/i.test((await rl.question('Tambahkan AI SDK untuk fitur AI (chatbot, ringkasan, RAG)? [y/N]: ')).trim());
   flags.remote = flags.remote || (await rl.question('URL git remote origin (kosongkan jika belum ada): ')).trim() || undefined;
   rl.close();
 }
@@ -364,6 +366,31 @@ if (stack === 'laravel') {
     run('npm install', 'src');
     run('composer require laravel/boost --dev --no-interaction', 'src'); // provides the Laravel Boost MCP server
   }
+}
+
+// ---------- AI SDK (optional, --ai) ----------
+// Server-side only: in split stacks it goes into the API, never the browser app.
+const AI = !flags.ai ? null : {
+  app: SPLIT ? 'src/api' : 'src',
+  sdk: stack === 'laravel' ? 'laravel/ai' : stack === 'django' ? null : 'ai (Vercel AI SDK)',
+};
+if (AI) {
+  const keys = stack === 'laravel' ? ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY'] : ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY'];
+  const note = {
+    laravel: 'laravel/ai: provider default di config/ai.php ("default"). Isi hanya key provider yang dipakai.',
+    django: 'Belum ada SDK terpadu: pilih SDK provider (anthropic / openai) di plan task. Isi hanya key yang dipakai.',
+  }[stack] ?? 'Vercel AI SDK (@ai-sdk/*): server-only, JANGAN beri prefix publik (NEXT_PUBLIC_/NUXT_PUBLIC_/PUBLIC_/VITE_).';
+  appendEnv(AI.app, `\n# AI — ${note}\n${keys.map((k) => `${k}=CHANGE_ME`).join('\n')}\n`);
+  // Laravel's create-project already wrote src/.env, so add the (empty) keys there too
+  if (stack === 'laravel' && exists(`${AI.app}/.env`)) write(`${AI.app}/.env`, read(`${AI.app}/.env`) + `\n# AI\n${keys.map((k) => `${k}=`).join('\n')}\n`);
+  if (!skipInstall && stack === 'laravel') {
+    run('composer require laravel/ai --no-interaction', AI.app);
+    run('php artisan vendor:publish --provider="Laravel\\Ai\\AiServiceProvider" --no-interaction', AI.app); // config/ai.php, stubs, conversations migration
+  } else if (!skipInstall && stack !== 'django') {
+    run('npm install ai @ai-sdk/openai @ai-sdk/anthropic', AI.app);
+    if (stack === 'sveltekit') run('npx svelte-kit sync', AI.app); // npm install removes node_modules/$app
+  }
+  if (stack === 'django') console.warn('⚠ --ai untuk Django: hanya placeholder key; SDK provider dipilih per task.');
 }
 
 // ---------- MCP servers (.mcp.json, project scope) ----------
@@ -786,6 +813,7 @@ write('project.config.json', JSON.stringify({
   e2e: { command: 'npm run e2e', baseUrl: S.e2eBase },
   // mergeVia: 'local' (solo: /deploy merges locally) | 'pr' (team: merge through reviewed pull requests)
   git: cfg0.git ?? { mergeVia: 'local', reviewers: [] },
+  ai: AI, // null, or { app, sdk } when initialized with --ai
   environments: { staging: { branch: 'develop', url: '' }, production: { branch: 'main', url: '' } },
 }, null, 2) + '\n');
 editJson('package.json', (p) => { p.name = name; });
@@ -807,6 +835,7 @@ write('docs/tech/architecture.md', `# Architecture
 | Database | ${DBS[db]}${D && stack !== 'laravel' ? ' via Prisma 7' : D ? ` via Eloquent (driver ${D.laravel})` : ''}${db === 'supabase' ? ' + @supabase/supabase-js' : ''} |
 | Deploy | ${DEPLOYS[deploy]} |
 | E2E | Playwright (\`tests/e2e\`), base URL ${S.e2eBase} |
+| AI | ${AI ? `${AI.sdk ?? 'SDK provider dipilih per task'} di \`${AI.app}\` (server-side, test memakai fake/mock)` : '-'} |
 
 ## Apps
 | App | Path | Port dev | dev | lint | test | build |

@@ -146,7 +146,17 @@ branches. Merging and shipping happen only through `/deploy`. Specs and plans li
 Rules: MCP output counts toward the read budget, so query narrowly. Never send secrets or `.env` values to an MCP
 server. Pre-checks with `playwright` don't replace the user's acceptance in /task-accept.
 
-## 11. Language
+## 11. AI features (only when `project.config.json` → `ai` is set)
+- Build AI features with the installed SDK (`ai.sdk`, in `ai.app`): Laravel `laravel/ai` (`make:agent`, `make:tool`),
+  Node stacks Vercel AI SDK (`ai` + `@ai-sdk/*`). No raw HTTP calls to providers. Look up the API via
+  `laravel-boost` / `context7` instead of guessing.
+- Server-side only. Provider keys stay in `.env` (never with a public prefix, never sent to the browser).
+- Tests never call a real provider: use the SDK's fakes (Laravel: agent `fake()` / `assertPrompted()`;
+  Vercel AI SDK: mocks from `ai/test`). CI has no provider keys and costs nothing.
+- Record the AI behaviour (prompt purpose, model/provider choice, fallback when the provider fails) in the feature doc.
+- `ai` is null → adding an AI SDK is a dependency decision: list it in the plan and ask the user.
+
+## 12. Language
 - Chat with the user and write task/feature/test docs in **Bahasa Indonesia**
   (keep section headings in English as in templates).
 - Code, identifiers, commits, comments, and skill files in **English**.
